@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Orders</title>
+<button id="paid">Paid orders</button>
+<p id="status" role="status">4 orders</p>
+<table>
+  <caption>Orders</caption>
+  <thead><tr><th>Order</th><th>USD cents</th></tr></thead>
+  <tbody>
+    <tr><td>A100</td><td>1250</td></tr>
+    <tr data-pending><td>A101</td><td>4900</td></tr>
+    <tr><td>A102</td><td>875</td></tr>
+    <tr><td>A103</td><td>2000</td></tr>
+  </tbody>
+</table>
+<script>
+  document.querySelector('#paid').onclick = () => {
+    document.querySelector('[data-pending]').hidden = true;
+    document.querySelector('#status').textContent = '3 paid orders';
+  };
+</script>

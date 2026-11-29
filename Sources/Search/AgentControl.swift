@@ -1205,6 +1205,22 @@ final class AgentControl: ObservableObject {
                 try located(request, session, browser, answer) { try self.click($0, session, browser, answer) }
             case "type":
                 try located(request, session, browser, answer) { try self.type($0, session, browser, answer) }
+            case "table":
+                let tab = try self.tab(request, session, browser, .drive)
+                let name = String((request["name"] as? String ?? "").prefix(256))
+                let limit = min(max(request["limit"] as? Int ?? 10, 1), 25)
+                page(tab, session, PageScripts.table(name: name, limit: limit)) { result in
+                    switch result {
+                    case .failure(let error): answer(error.said)
+                    case .success(let out):
+                        let headers = out["headers"] as? [String] ?? []
+                        let rows = out["rows"] as? [[String]] ?? []
+                        answer(["page": session.handle(for: tab), "headers": headers.map(AgentRules.scrubbed),
+                                "rows": rows.map { $0.map(AgentRules.scrubbed) },
+                                "more": out["more"] as? Bool ?? true, "clipped": out["clipped"] as? Bool ?? true,
+                                "url": AgentRules.url(out["url"] as? String ?? "")])
+                    }
+                }
             case "text":
                 try text(request, session, browser, answer)
             case "press":
@@ -1442,7 +1458,8 @@ final class AgentControl: ObservableObject {
         let tab = try self.tab(request, session, browser, .drive)
         let handle = session.handle(for: tab)
         let snap = session.snaps[handle] ?? 0
-        page(tab, session, PageScripts.locate(key: Self.key, snap: snap, next: snap + 1, how: how, want: String(want.prefix(500)))) { result in
+        page(tab, session, PageScripts.locate(key: Self.key, snap: snap, next: snap + 1, how: how, want: String(want.prefix(500)),
+                                             matchingRole: find["role"] as? String)) { result in
             switch result {
             case .failure(let refusal):
                 answer(AgentRefusal(code: refusal.code, message: AgentRules.scrubbed(refusal.message),
@@ -1784,6 +1801,13 @@ final class AgentControl: ObservableObject {
     private func shot(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
         let tab = try self.tab(request, session, browser, .drive)
         let width = (request["width"] as? Double).map { min(max($0, 200), 2560) }
+        let region = request["region"] as? [Double]
+        if request["region"] != nil {
+            guard let region, region.count == 4, region.allSatisfy({ $0.isFinite && abs($0) <= 1_000_000 }),
+                  region[2] >= 1, region[3] >= 1 else {
+                throw AgentRefusal(code: "invalid_region", message: "Expected [x, y, width, height] in viewport CSS pixels")
+            }
+        }
         let key = Self.key + "Hidden"
         // Put back whatever happens, alive or not: the page is yours too.
         func putBack() {
@@ -1802,21 +1826,48 @@ final class AgentControl: ObservableObject {
                 putBack()
                 return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
             }
-            PageHands.snapshot(tab.web, width: width) { taken in
+            let across = found["width"] as? Double ?? 0
+            let high = found["height"] as? Double ?? 0
+            let viewport = CGRect(x: 0, y: 0, width: across, height: high)
+            var crop = viewport
+            var rect: CGRect?
+            var targetWidth = width
+            if let region {
+                crop = viewport.intersection(CGRect(x: region[0], y: region[1], width: region[2], height: region[3]))
+                guard across > 0, high > 0, crop.width >= 1, crop.height >= 1, !crop.isNull else {
+                    putBack()
+                    return answer(AgentRefusal(code: "invalid_region", message: "Region misses the viewport").said)
+                }
+                let bounds = tab.web.bounds
+                rect = CGRect(x: bounds.minX + crop.minX * bounds.width / across,
+                              y: bounds.minY + crop.minY * bounds.height / high,
+                              width: crop.width * bounds.width / across, height: crop.height * bounds.height / high)
+                targetWidth = min(width ?? crop.width, 1024 * min(1, crop.width / crop.height))
+            }
+            PageHands.snapshot(tab.web, width: targetWidth, rect: rect) { taken in
                 putBack()
+                guard self.live(session) else {
+                    return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+                }
                 switch taken {
                 case .failure(let error):
                     answer(AgentRefusal(code: "no_picture", message: error.localizedDescription).said)
                 case .success(let rep):
-                    let across = found["width"] as? Double ?? Double(rep.pixelsWide)
-                    let scale = across > 0 ? Double(rep.pixelsWide) / across : 1
-                    let boxes = (found["boxes"] as? [[Double]] ?? []).filter { $0.count == 4 }
-                    guard let png = Self.blackedOut(rep, boxes: boxes, scale: scale) else {
+                    if region != nil && (rep.pixelsWide > 4096 || rep.pixelsHigh > 4096) {
+                        return answer(AgentRefusal(code: "pixel_budget", message: "Capture exceeds pixel budget").said)
+                    }
+                    let scale = crop.width > 0 ? Double(rep.pixelsWide) / crop.width : 1
+                    let scaleY = crop.height > 0 ? Double(rep.pixelsHigh) / crop.height : scale
+                    let boxes = (found["boxes"] as? [[Double]] ?? []).filter { $0.count == 4 }.map {
+                        [($0[0] - crop.minX) * scale, ($0[1] - crop.minY) * scaleY, $0[2] * scale, $0[3] * scaleY]
+                    }
+                    guard let png = Self.blackedOut(rep, boxes: boxes, scale: 1) else {
                         answer(AgentRefusal(code: "no_picture", message: "No picture").said)
                         return
                     }
                     answer(["png": png.base64EncodedString(), "width": rep.pixelsWide, "height": rep.pixelsHigh,
-                            "blackedOut": boxes.count, "page": session.handle(for: tab)])
+                            "blackedOut": boxes.count, "page": session.handle(for: tab),
+                            "viewportRegion": [crop.minX, crop.minY, crop.width, crop.height]])
                 }
             }
         }

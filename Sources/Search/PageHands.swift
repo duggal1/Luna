@@ -415,9 +415,9 @@ enum PageScripts {
     /// before a heading), visible, first in the document. Added to the read
     /// kept under `key` when that is still read `snap`, so the handles
     /// before go on working; otherwise it starts read `next`.
-    static func locate(key: String, snap: Int, next: Int, how: String, want: String) -> String {
+    static func locate(key: String, snap: Int, next: Int, how: String, want: String, matchingRole: String? = nil) -> String {
         call(#"""
-        (function (key, snap, next, how, want) {
+        (function (key, snap, next, how, want, matchingRole) {
           function no(code, message) { return JSON.stringify({ error: code, message: message }); }
           var el = null, hits = 0, said = JSON.stringify(String(want).slice(0, 80));
           if (how === 'css') {
@@ -430,22 +430,23 @@ enum PageScripts {
             if (!w) return no('bad_request', 'Say what the element says');
             candidates().forEach(function (c) {
               var r = wanted(c);
-              if (!r || !visible(c)) return;
+              if (!r || !visible(c) || (matchingRole && r !== matchingRole)) return;
               var n = name(c).toLowerCase();
               if (n === w) exact.push(c); else if (n.indexOf(w) !== -1) part.push(c);
             });
-            var pool = exact.length ? exact : part;
+            var pool = matchingRole || exact.length ? exact : part;
             hits = pool.length;
             el = pool.filter(function (c) { return wanted(c) !== 'heading'; })[0] || pool[0] || null;
           }
           if (!el) return no('not_found', 'Nothing visible on the page ' + (how === 'css' ? 'matches ' : 'says ') + said);
+          if (hits > 1) return no('ambiguous_target', hits + ' visible elements match. Read the outline and use a handle.');
           var out = { ok: true, role: wanted(el) || role(el), name: name(el).slice(0, 80) };
           var kept = globalThis[key];
           if (kept && kept.snap === snap) { kept.els.push(el); out.snap = snap; out.index = kept.els.length - 1; }
           else { globalThis[key] = { snap: next, els: [el] }; out.snap = next; out.index = 0; }
           return JSON.stringify(out);
         })
-        """#, [key, snap, next, how, want])
+        """#, [key, snap, next, how, want, matchingRole ?? ""])
     }
 
     /// The words of the first visible element a CSS selector matches, or of
@@ -580,9 +581,10 @@ enum PageHands {
     }
 
     /// A picture of the page as it is laid out.
-    static func snapshot(_ web: WKWebView, width: Double?, _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void) {
+    static func snapshot(_ web: WKWebView, width: Double?, rect: CGRect? = nil, _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void) {
         let shot = WKSnapshotConfiguration()
         shot.afterScreenUpdates = true
+        if let rect { shot.rect = rect }
         if let width { shot.snapshotWidth = NSNumber(value: width) }
         web.takeSnapshot(with: shot) { image, error in
             MainActor.assumeIsolated {
