@@ -83,8 +83,8 @@ def main():
         try:
             if args.command == "jsonl":
                 return stream()
-            with args.file.open("rb") as stream:
-                raw = stream.read(contracts.MAX_REQUEST_BYTES + 1)
+            with args.file.open("rb") as workflow_file:
+                raw = workflow_file.read(contracts.MAX_REQUEST_BYTES + 1)
             if len(raw) > contracts.MAX_REQUEST_BYTES:
                 raise ValueError("Workflow exceeds byte limit")
             workflow = contracts.parse(raw)
