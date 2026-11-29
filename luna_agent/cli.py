@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import bridge
+from . import bridge, contracts
 
 
 def emit(value):
@@ -22,13 +22,18 @@ def invoke(name, arguments):
 
 def stream():
     failed = False
-    for line in sys.stdin:
+    for line in contracts.records(sys.stdin.buffer):
         identifier = None
         try:
-            message = json.loads(line)
+            if line is None:
+                raise ValueError("Request exceeds byte limit")
+            message = contracts.parse(line)
             if not isinstance(message, dict):
                 raise ValueError("Expected an object")
             identifier = message.get("id")
+            if identifier is not None and type(identifier) not in (str, int):
+                identifier = None
+                raise ValueError("Invalid request ID")
             tool = message.get("tool")
             arguments = message.get("arguments", {})
             if not isinstance(tool, str) or not isinstance(arguments, dict):
@@ -78,7 +83,11 @@ def main():
         try:
             if args.command == "jsonl":
                 return stream()
-            workflow = json.loads(args.file.read_text(encoding="utf-8"))
+            with args.file.open("rb") as workflow_file:
+                raw = workflow_file.read(contracts.MAX_REQUEST_BYTES + 1)
+            if len(raw) > contracts.MAX_REQUEST_BYTES:
+                raise ValueError("Workflow exceeds byte limit")
+            workflow = contracts.parse(raw)
             if not isinstance(workflow, dict):
                 raise ValueError("Expected a workflow object containing steps")
             result, error = invoke("run", workflow)
