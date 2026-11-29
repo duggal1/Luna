@@ -698,7 +698,7 @@ final class AgentControl: ObservableObject {
         session.bytes.append(contentsOf: chunk[0..<count])
         // A line that never ends is not a request, and a pile of them is
         // not something a person's pace explains.
-        if session.bytes.count > 1_000_000 || session.inbox.count > 32 {
+        if session.bytes.count > 1_000_000 || session.inbox.count >= 32 {
             say(AgentRefusal(code: "too_much", message: "Too much at once").said, to: session)
             end(session, "it sent too much")
             return
@@ -710,6 +710,11 @@ final class AgentControl: ObservableObject {
             guard let request = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else {
                 say(AgentRefusal(code: "bad_request", message: "Not a JSON object").said, to: session)
                 continue
+            }
+            guard session.inbox.count < 32 else {
+                say(AgentRefusal(code: "too_much", message: "Too many queued requests").said, to: session)
+                end(session, "it sent too much")
+                return
             }
             session.inbox.append(request)
         }
@@ -785,23 +790,34 @@ final class AgentControl: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak session] in
             guard let self, let session, self.session === session else { return }
             var answered = false
+            var expired = false
             let answer: ([String: Any]) -> Void = { [weak self, weak session] out in
-                guard !answered, let self, let session else { return }
+                guard !answered, let self, let session, self.session === session else { return }
                 answered = true
                 let code = ((out["error"] as? [String: Any])?["code"] as? String) ?? "ok"
                 Self.log.notice("\(verb, privacy: .public) \(request["page"] as? String ?? request["element"] as? String ?? "", privacy: .public) \(code, privacy: .public)")
                 self.say(self.reply(out, to: request), to: session)
                 session.working = false
                 session.stirred = Date()
-                self.pump(session)
+                if expired {
+                    // WebKit cannot retract an evaluation already dispatched. End the
+                    // grant before any late callback can issue a second native action.
+                    self.end(session, "command timeout")
+                } else {
+                    self.pump(session)
+                }
             }
             // One answer, always: a page that never replies doesn't hold the
             // agent, or the next request, for ever. You, answering the
             // question, are not on a clock.
             if verb != "hello" {
-                let patience = min(60, (request["timeout"] as? Double ?? 20) + 15)
+                let requested = request["timeout"] as? Double ?? 20
+                let patience = min(60, max(1, requested.isFinite ? requested : 20) + 15)
                 DispatchQueue.main.asyncAfter(deadline: .now() + patience) {
-                    answer(AgentRefusal(code: "no_answer", message: "No answer within \(Int(patience)) s").said)
+                    guard !answered else { return }
+                    expired = true
+                    answer(AgentRefusal(code: "effect_unknown", message: "No answer within \(Int(patience)) s",
+                                        hint: "The session ended. Reobserve site state before repeating a write.").said)
                 }
             }
             self.run(verb, request, in: session, answer)
@@ -1315,6 +1331,11 @@ final class AgentControl: ObservableObject {
         web.evaluateJavaScript(script, in: nil, in: Web.world) { [weak self] result in
             guard let self, live(session) else {
                 done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Search")))
+                return
+            }
+            guard session.browser?.tabs.contains(where: { $0.id == tab.id }) == true,
+                  tab.built === web else {
+                done(.failure(AgentRefusal(code: "stale_page", message: "The tab was closed or replaced during evaluation")))
                 return
             }
             switch result {
