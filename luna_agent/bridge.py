@@ -118,6 +118,7 @@ class Search:
         self.sock = None
         self.buffer = b""
         self.counter = 0
+        self.deadline = None
         self.client = "A coding agent"
         # The hello whose answer hasn't come: the person hasn't answered yet.
         self.asking = None
@@ -180,9 +181,17 @@ class Search:
             raise Refusal("stopped", "The connection to Search is gone", "Call again to ask once more.") from None
         return self.counter
 
+    def remaining(self, patience):
+        if self.deadline is None:
+            return patience
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise Refusal("deadline_exceeded", "Run deadline reached", "Check site state before repeating a write.")
+        return min(remaining, patience)
+
     def receive(self, n, patience):
         """The answer to request n, or None if it hasn't come in time."""
-        self.sock.settimeout(patience)
+        until = time.monotonic() + self.remaining(patience)
         while True:
             while b"\n" in self.buffer:
                 line, self.buffer = self.buffer.split(b"\n", 1)
@@ -194,6 +203,10 @@ class Search:
                 if answer.get("n") in (n, None):
                     return answer
             try:
+                left = until - time.monotonic()
+                if left <= 0:
+                    return None
+                self.sock.settimeout(left)
                 chunk = self.sock.recv(1 << 20)
             except socket.timeout:  # noqa: UP041 (TimeoutError only from 3.10)
                 return None
@@ -246,13 +259,17 @@ class Search:
         return b'"code": "idle"' in self.buffer or b'"code":"idle"' in self.buffer
 
     def ask(self, request, patience=60.0):
+        self.remaining(patience)
         if self.let_go():
             self.drop()
         if self.sock is None:
             self.connect()
         self.wait_for_answer()
+        self.remaining(patience)
         answer = self.receive(self.send(request), patience)
         if answer is None:
+            if self.deadline is not None and time.monotonic() >= self.deadline:
+                raise Refusal("effect_unknown", "Deadline elapsed after dispatch", "Observe site state before repeating a write.")
             raise Refusal("no_answer", f"{request.get('do')} got no answer within {int(patience)} s")
         answer.pop("n", None)
         if "error" in answer:
@@ -345,6 +362,10 @@ def target(value, page=None):
     text, aria-label or placeholder). The last two are found by Search on
     the page, and need the page."""
     if isinstance(value, dict):
+        if "role" in value or "name" in value:
+            if not page or not all(isinstance(value.get(k), str) and value[k].strip() for k in ("role", "name")):
+                raise Refusal("bad_request", "A role locator needs page, role and exact accessible name")
+            return {"page": page, "find": {"role": value["role"], "text": value["name"]}}
         if value.get("css") or value.get("text"):
             if not page:
                 raise Refusal("bad_request", "Finding an element by css or text needs a page")
@@ -529,6 +550,19 @@ STEPS = ("open", "go", "click", "fill", "press", "wait", "read", "back", "forwar
 
 
 def tool_run(args):
+    budget = args.get("deadlineMs")
+    if budget is not None and (type(budget) is not int or not 1 <= budget <= 300_000):
+        raise Refusal("bad_request", "deadlineMs must be an integer between 1 and 300000")
+    previous = search.deadline
+    try:
+        if budget is not None:
+            search.deadline = time.monotonic() + budget / 1000
+        return run_steps(args)
+    finally:
+        search.deadline = previous
+
+
+def run_steps(args):
     """Steps in order, in one call, each sent to Search as the tool of its
     own would send it (so each meets the same checks and the same pace),
     stopping at the first that fails. Only what read steps ask for comes
@@ -613,7 +647,7 @@ def tool_run(args):
             said["completedStepMs"] = timings
             said.update({"step": i, "page": page, "out": out})
             # Where it went wrong, so the next call needs no look of its own.
-            if page and refusal.code in ("not_found", "not_visible", "obscured", "no_match", "timeout", "no_option"):
+            if page and refusal.code in ("ambiguous_target", "not_found", "not_visible", "obscured", "no_match", "timeout", "no_option"):
                 try:
                     said["outline"] = search.ask({"do": "outline", "page": page, "mode": "see", "most": 30}).get("outline", "")
                 except Refusal:
@@ -669,7 +703,9 @@ def page_arg(extra=None, required=("page",)):
 
 
 SECONDS = {"type": "number", "description": "Seconds"}
-ELEMENT = {"type": "string", "description": "Handle (p1.s3.e12), css:<selector>, or the words it says (needs page)"}
+ELEMENT = {"description": "Handle, css:<selector>, label, or exact role and name (locators need page)",
+           "anyOf": [{"type": "string"}, {"type": "object", "required": ["role", "name"],
+                     "properties": {"role": {"type": "string"}, "name": {"type": "string"}}}]}
 LOOK = {"type": "boolean", "description": "Return the outline after"}
 SECTION = {"description": "Section id(s) from an outline", "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}
 STEP_DOC = (
@@ -692,7 +728,8 @@ TOOLS = [
         tool_run,
         STEP_DOC,
         {"type": "object", "properties": {
-            "steps": {"type": "array", "items": {"type": "object"}},
+            "steps": {"type": "array", "minItems": 1, "maxItems": 40, "items": {"type": "object"}},
+            "deadlineMs": {"type": "integer", "minimum": 1, "maximum": 300000},
             "page": {"type": "string", "description": "Page to start on (else open one)"},
             "look": LOOK,
         }, "required": ["steps"]},

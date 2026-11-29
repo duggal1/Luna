@@ -1,6 +1,10 @@
 """Exercise the public binaries without requiring an installed browser."""
 import json
 import subprocess
+import os
+import socket
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -39,6 +43,43 @@ class Transport(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual([r["ok"] for r in replies], [False, False, True])
         self.assertEqual(replies[2]["id"], 3)
+
+    def test_jsonl_session_reaches_native_socket(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as home:
+            room = Path(home) / "Library/Application Support/Search (fixture)/Agent"
+            room.mkdir(parents=True, mode=0o700)
+            try:
+                listener = socket.socket(socket.AF_UNIX)
+            except PermissionError:
+                self.skipTest("Host disallows Unix sockets")
+            with listener:
+                listener.bind(str(room / "agent.sock"))
+                listener.listen(1)
+                seen = []
+
+                def native():
+                    client, _ = listener.accept()
+                    with client, client.makefile("rb") as stream:
+                        for line in stream:
+                            request = json.loads(line)
+                            seen.append(request)
+                            reply = {"n": request["n"]}
+                            if request["do"] == "table":
+                                reply.update(headers=["Order"], rows=[["A100"]], more=False)
+                            client.sendall((json.dumps(reply) + "\n").encode())
+
+                thread = threading.Thread(target=native, daemon=True)
+                thread.start()
+                lines = [{"id": 8, "tool": "read_table", "arguments": {"page": "p1", "name": "Orders"}},
+                         {"id": 9, "tool": "disconnect"}]
+                run = subprocess.run([str(ROOT / "luna"), "--world", "fixture", "jsonl"],
+                                     input="".join(json.dumps(x) + "\n" for x in lines), text=True,
+                                     capture_output=True, env={**os.environ, "HOME": home}, timeout=5)
+                thread.join(2)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual([r["do"] for r in seen], ["hello", "table", "bye"])
+                self.assertEqual(seen[1]["name"], "Orders")
+                self.assertEqual(json.loads(run.stdout.splitlines()[0])["result"]["rows"], [["A100"]])
 
     def test_client_configs(self):
         cmd = [str(ROOT / "luna"), "--world", "test", "mcp"]

@@ -1458,7 +1458,8 @@ final class AgentControl: ObservableObject {
         let tab = try self.tab(request, session, browser, .drive)
         let handle = session.handle(for: tab)
         let snap = session.snaps[handle] ?? 0
-        page(tab, session, PageScripts.locate(key: Self.key, snap: snap, next: snap + 1, how: how, want: String(want.prefix(500)))) { result in
+        page(tab, session, PageScripts.locate(key: Self.key, snap: snap, next: snap + 1, how: how, want: String(want.prefix(500)),
+                                             matchingRole: find["role"] as? String)) { result in
             switch result {
             case .failure(let refusal):
                 answer(AgentRefusal(code: refusal.code, message: AgentRules.scrubbed(refusal.message),

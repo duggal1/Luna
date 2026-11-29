@@ -262,7 +262,7 @@ def manual(c, tools):
 
 def dashboard(c):
     result, error = c.tool("run", steps=[
-        {"open": f"{BASE}/orders"}, {"click": "Paid orders"}, {"wait": "3 paid orders"},
+        {"open": f"{BASE}/orders"}, {"click": {"role": "button", "name": "Paid orders"}}, {"wait": "3 paid orders"},
         {"expect": {"read": "css:#status", "equals": "3 paid orders"}},
         {"table": "Orders", "limit": 10},
     ])
