@@ -79,7 +79,7 @@ class Adapter:
         finally:
             bridge.search.require_connection = False
         self.allowed = True
-        result = {"session": self.session, "mode": "live", "status": state}
+        result = {"session": self.session, "mode": "test_world" if bridge.world_from_args() else "live", "status": state}
         return {"content": [{"type": "text", "text": json.dumps(result)}], "structuredContent": result}
 
     def call(self, name, arguments, meta):

@@ -908,6 +908,7 @@ def catalog():
 
 def serve():
     modern = modern_mcp.Adapter(sys.modules[__name__])
+    legacy_initialized = False
     for line in contracts.records(sys.stdin.buffer):
         if line is None:
             reply(None, error={"code": -32600, "message": "Request exceeds byte limit"})
@@ -939,7 +940,11 @@ def serve():
         if modern.session is not None and method in ("initialize", "tools/call"):
             reply(id, error={"code": -32602, "message": "An explicit browser session is active; use modern per-request metadata"})
             continue
+        if method == "tools/call" and not legacy_initialized:
+            reply(id, error={"code": -32600, "message": "Initialize legacy MCP or supply modern request metadata"})
+            continue
         if method == "initialize":
+            legacy_initialized = True
             info = params.get("clientInfo")
             name = str(info.get("name", "")).strip() if isinstance(info, dict) else ""
             if name:
