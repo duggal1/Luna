@@ -45,10 +45,11 @@ import stat
 import sys
 import time
 
-from . import contracts
+from . import contracts, modern_mcp
 
 HOME = os.path.expanduser("~")
 VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
+SUPPORTED_VERSIONS = [*VERSIONS, modern_mcp.VERSION]
 # How long a call waits for the person to answer the question in the window,
 # before saying so and returning: under the 60 s a client such as Codex gives
 # a tool call by default. Waiting longer, the client gave up first and the
@@ -121,6 +122,7 @@ class Search:
         self.buffer = b""
         self.counter = 0
         self.deadline = None
+        self.require_connection = False
         self.client = "A coding agent"
         # The hello whose answer hasn't come: the person hasn't answered yet.
         self.asking = None
@@ -271,6 +273,8 @@ class Search:
         if self.let_go():
             self.drop()
         if self.sock is None:
+            if self.require_connection:
+                raise Refusal("stale_session", "Native session ended", "Attach again and reobserve before writing.")
             self.connect()
         self.wait_for_answer()
         self.remaining(patience)
@@ -903,6 +907,8 @@ def catalog():
 
 
 def serve():
+    modern = modern_mcp.Adapter(sys.modules[__name__])
+    legacy_initialized = False
     for line in contracts.records(sys.stdin.buffer):
         if line is None:
             reply(None, error={"code": -32600, "message": "Request exceeds byte limit"})
@@ -927,7 +933,18 @@ def serve():
         if not isinstance(params, dict):
             reply(id, error={"code": -32602, "message": "Expected object params"})
             continue
+        meta = params.get("_meta")
+        if method == "server/discover" or (isinstance(meta, dict) and modern_mcp.PREFIX + "protocolVersion" in meta):
+            modern.dispatch(id, method, params)
+            continue
+        if modern.session is not None and method in ("initialize", "tools/call"):
+            reply(id, error={"code": -32602, "message": "An explicit browser session is active; use modern per-request metadata"})
+            continue
+        if method == "tools/call" and not legacy_initialized:
+            reply(id, error={"code": -32600, "message": "Initialize legacy MCP or supply modern request metadata"})
+            continue
         if method == "initialize":
+            legacy_initialized = True
             info = params.get("clientInfo")
             name = str(info.get("name", "")).strip() if isinstance(info, dict) else ""
             if name:
