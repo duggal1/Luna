@@ -81,6 +81,36 @@ class Transport(unittest.TestCase):
                 self.assertEqual(seen[1]["name"], "Orders")
                 self.assertEqual(json.loads(run.stdout.splitlines()[0])["result"]["rows"], [["A100"]])
 
+    def test_preflight_rejects_entire_workflow(self):
+        cases = [
+            [{"open": "https://example.org"}, {"click": "Pay", "read": "page"}],
+            [{"open": "https://example.org"}, {"table": "Orders", "limit": 0}],
+            [{"open": "https://example.org"}, {"expect": {"read": "bogus", "equals": ""}}],
+            [{"open": "https://example.org"}, {"fill": {"email": 123}}],
+        ]
+        for steps in cases:
+            run = execute("luna", "jsonl", lines=[{"id": 1, "tool": "run", "arguments": {"steps": steps}}])
+            response = json.loads(run.stdout)
+            self.assertFalse(response["ok"])
+            self.assertEqual(response["result"]["error"]["code"], "bad_request")
+
+    def test_shared_schema_validation(self):
+        for tool, arguments in (("open_tab", {}), ("read_table", {"page": "p1", "limit": True}),
+                                ("screenshot", {"page": "p1", "region": [1, 2]})):
+            run = execute("luna", "jsonl", lines=[{"id": 1, "tool": tool, "arguments": arguments}])
+            self.assertEqual(json.loads(run.stdout)["result"]["error"]["code"], "bad_request")
+
+    def test_bounded_strict_records(self):
+        raw = ('{"id":1,"id":2,"tool":"disconnect"}\n' +
+               '{"id":3,"tool":"disconnect","arguments":{"x":1e999}}\n' +
+               "x" * (1 << 20) + "\n" +
+               '{"id":4,"tool":"disconnect"}\n')
+        result = subprocess.run([str(ROOT / "luna"), "jsonl"], input=raw, text=True,
+                                capture_output=True, timeout=8)
+        replies = list(map(json.loads, result.stdout.splitlines()))
+        self.assertEqual([r["ok"] for r in replies], [False, False, False, True])
+        self.assertEqual(replies[-1]["id"], 4)
+
     def test_client_configs(self):
         cmd = [str(ROOT / "luna"), "--world", "test", "mcp"]
         for client in ("opencode", "claude", "codex"):

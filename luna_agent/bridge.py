@@ -45,6 +45,8 @@ import stat
 import sys
 import time
 
+from . import contracts
+
 HOME = os.path.expanduser("~")
 VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
 # How long a call waits for the person to answer the question in the window,
@@ -200,6 +202,9 @@ class Search:
                 except ValueError:
                     continue
                 # An answer with no number is Search refusing the connection.
+                if not isinstance(answer, dict):
+                    self.drop()
+                    raise Refusal("effect_unknown", "Invalid native reply", "Observe site state before repeating a write.")
                 if answer.get("n") in (n, None):
                     return answer
             try:
@@ -220,6 +225,9 @@ class Search:
                     "Don't ask again unless the person says so.",
                 )
             self.buffer += chunk
+            if len(self.buffer) > contracts.MAX_REPLY_BYTES:
+                self.drop()
+                raise Refusal("effect_unknown", "Native reply exceeded byte limit", "Observe site state before repeating a write.")
 
     def wait_for_answer(self):
         if self.asking is None:
@@ -270,7 +278,8 @@ class Search:
         if answer is None:
             if self.deadline is not None and time.monotonic() >= self.deadline:
                 raise Refusal("effect_unknown", "Deadline elapsed after dispatch", "Observe site state before repeating a write.")
-            raise Refusal("no_answer", f"{request.get('do')} got no answer within {int(patience)} s")
+            raise Refusal("effect_unknown", f"{request.get('do')} got no answer within {int(patience)} s",
+                          "Observe site state before repeating a write.")
         answer.pop("n", None)
         if "error" in answer:
             error = answer["error"]
@@ -546,17 +555,17 @@ def reading(what, page, step):
     return matched(text, pattern) if pattern else text
 
 
-STEPS = ("open", "go", "click", "fill", "press", "wait", "read", "back", "forward", "scroll", "table", "expect")
+STEPS = contracts.STEPS
 
 
 def tool_run(args):
-    budget = args.get("deadlineMs")
-    if budget is not None and (type(budget) is not int or not 1 <= budget <= 300_000):
-        raise Refusal("bad_request", "deadlineMs must be an integer between 1 and 300000")
+    try:
+        budget = contracts.workflow(args)
+    except ValueError as error:
+        raise Refusal("bad_request", str(error)) from None
     previous = search.deadline
     try:
-        if budget is not None:
-            search.deadline = time.monotonic() + budget / 1000
+        search.deadline = time.monotonic() + budget / 1000
         return run_steps(args)
     finally:
         search.deadline = previous
@@ -865,6 +874,11 @@ def call(name, args):
             "isError": True,
         }
     try:
+        schema = next(schema for tool, _, _, schema in TOOLS if tool == name)
+        try:
+            contracts.validate(args if args is not None else {}, schema)
+        except (ValueError, OverflowError, RecursionError) as error:
+            raise Refusal("bad_request", str(error)) from None
         out = handler(args or {})
     except Refusal as refusal:
         return {"content": [{"type": "text", "text": json.dumps(refusal.said())}], "isError": True}
@@ -889,22 +903,27 @@ def catalog():
 
 
 def serve():
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
+    for line in contracts.records(sys.stdin.buffer):
+        if line is None:
+            reply(None, error={"code": -32600, "message": "Request exceeds byte limit"})
+            continue
+        if not line.strip():
             continue
         try:
-            message = json.loads(line)
-        except ValueError:
+            message = contracts.parse(line)
+        except (ValueError, UnicodeError):
             reply(None, error={"code": -32700, "message": "parse error"})
             continue
-        if not isinstance(message, dict) or not isinstance(message.get("method"), str):
+        if not isinstance(message, dict) or message.get("jsonrpc") != "2.0" or not isinstance(message.get("method"), str):
             reply(None, error={"code": -32600, "message": "Invalid request"})
             continue
         method, id = message.get("method"), message.get("id")
         if id is None:
             continue  # a notification: initialized, cancelled
-        params = message.get("params") or {}
+        if type(id) not in (str, int):
+            reply(None, error={"code": -32600, "message": "Invalid request ID"})
+            continue
+        params = message.get("params", {})
         if not isinstance(params, dict):
             reply(id, error={"code": -32602, "message": "Expected object params"})
             continue
