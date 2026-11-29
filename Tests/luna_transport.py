@@ -111,6 +111,95 @@ class Transport(unittest.TestCase):
         self.assertEqual([r["ok"] for r in replies], [False, False, False, True])
         self.assertEqual(replies[-1]["id"], 4)
 
+    def test_modern_discovery_and_explicit_scope(self):
+        meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}}
+        def request(i, method, **params):
+            return {"jsonrpc": "2.0", "id": i, "method": method, "params": {"_meta": meta, **params}}
+        bad_meta = {**meta, "io.modelcontextprotocol/protocolVersion": "1900-01-01"}
+        run = execute("luna", "mcp", lines=[
+            request(1, "server/discover"),
+            request(2, "tools/list"),
+            request(3, "tools/call", name="open_tab", arguments={"url": "https://example.org"}),
+            request(4, "tools/call", name="list_tabs", arguments={"session": "fake"}),
+            request(5, "server/discover", _meta=bad_meta),
+            request(6, "server/discover", _meta={"io.modelcontextprotocol/protocolVersion": "2026-07-28"}),
+            request(7, "ping"),
+            {"jsonrpc": "2.0", "id": 8, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}},
+            {"jsonrpc": "2.0", "id": 9, "method": "tools/list"},
+        ])
+        self.assertEqual(run.returncode, 0, run.stderr)
+        discover, listed, unscoped, fake, unsupported, no_caps, ping, legacy, old_list = map(json.loads, run.stdout.splitlines())
+        self.assertIn("2026-07-28", discover["result"]["supportedVersions"])
+        self.assertEqual(discover["result"]["resultType"], "complete")
+        self.assertEqual(discover["result"]["cacheScope"], "public")
+        tools = {tool["name"]: tool for tool in listed["result"]["tools"]}
+        self.assertIn("attach_browser", tools)
+        self.assertIn("session", tools["open_tab"]["inputSchema"]["required"])
+        for response in (unscoped, fake):
+            self.assertEqual(json.loads(response["result"]["content"][0]["text"])["error"]["code"], "stale_session")
+        self.assertEqual(unsupported["error"]["code"], -32022)
+        self.assertEqual(no_caps["error"]["code"], -32602)
+        self.assertEqual(ping["error"]["code"], -32601)
+        self.assertEqual(legacy["result"]["protocolVersion"], "2025-11-25")
+        self.assertNotIn("attach_browser", {tool["name"] for tool in old_list["result"]["tools"]})
+
+    def test_modern_native_session(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as home:
+            room = Path(home) / "Library/Application Support/Search (modern)/Agent"
+            room.mkdir(parents=True, mode=0o700)
+            try:
+                listener = socket.socket(socket.AF_UNIX)
+            except PermissionError:
+                self.skipTest("Host disallows Unix sockets")
+            with listener:
+                listener.bind(str(room / "agent.sock"))
+                listener.listen(1)
+                seen = []
+                def native():
+                    peer, _ = listener.accept()
+                    with peer, peer.makefile("rb") as stream:
+                        for line in stream:
+                            request = json.loads(line)
+                            seen.append(request["do"])
+                            reply = {"n": request["n"]}
+                            if request["do"] == "status":
+                                reply["allowed"] = True
+                            if request["do"] == "tabs":
+                                reply["tabs"] = []
+                            peer.sendall((json.dumps(reply) + "\n").encode())
+                thread = threading.Thread(target=native, daemon=True)
+                thread.start()
+                p = subprocess.Popen([str(ROOT / "luna"), "--world", "modern", "mcp"],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    env={**os.environ, "HOME": home})
+                try:
+                    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+                    def call(i, name, **args):
+                        p.stdin.write(json.dumps({"jsonrpc":"2.0", "id":i, "method":"tools/call",
+                            "params":{"_meta":meta, "name":name, "arguments":args}}) + "\n")
+                        p.stdin.flush()
+                        response = json.loads(p.stdout.readline())["result"]
+                        return json.loads(response["content"][0]["text"])
+                    attached = call(1, "attach_browser")
+                    token = attached["session"]
+                    self.assertTrue(attached["status"]["allowed"])
+                    self.assertEqual(call(2, "attach_browser")["error"]["code"], "busy")
+                    self.assertEqual(call(3, "list_tabs", session="wrong")["error"]["code"], "stale_session")
+                    self.assertEqual(call(4, "list_tabs", session=token)["tabs"], [])
+                    self.assertTrue(call(5, "disconnect", session=token)["disconnected"])
+                    self.assertEqual(call(6, "list_tabs", session=token)["error"]["code"], "stale_session")
+                    p.stdin.close()
+                    p.wait(timeout=5)
+                    self.assertEqual(p.returncode, 0)
+                    self.assertEqual(seen, ["hello", "status", "tabs", "bye"])
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                    p.wait(timeout=5)
+                    p.stdout.close()
+                    p.stderr.close()
+
     def test_client_configs(self):
         cmd = [str(ROOT / "luna"), "--world", "test", "mcp"]
         for client in ("opencode", "claude", "codex"):

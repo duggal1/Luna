@@ -74,7 +74,7 @@ def main():
         emit(bridge.catalog())
     elif args.command == "doctor":
         ready = bridge.yours(bridge.SOCKET)
-        emit({"socket": bridge.SOCKET, "ownedSocketPresent": ready, "protocolVersions": bridge.VERSIONS,
+        emit({"socket": bridge.SOCKET, "ownedSocketPresent": ready, "protocolVersions": bridge.SUPPORTED_VERSIONS,
               "toolCount": len(bridge.TOOLS), "consent": "checked at first tool call",
               "next": "Call list_tabs" if ready else "Open the matching browser world and enable coding agents"})
         return int(not ready)
