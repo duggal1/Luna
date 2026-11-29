@@ -27,6 +27,7 @@ runs, as it would between an agent's turns. Also: what one default read of a
 import json
 import os
 import re
+import socket
 import statistics
 import subprocess
 import sys
@@ -284,6 +285,20 @@ def dashboard(c):
             "rows": table["rows"], "totalUsdCents": total, "screenshots": 0}
 
 
+def queue_overflow():
+    # Send all records in one write, before hello. A single socket read
+    # must not admit more queued work than the advertised native bound.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as raw:
+        raw.settimeout(5)
+        raw.connect(AGENT_SOCK)
+        records = b"".join((json.dumps({"do": "status", "n": n}) + "\n").encode() for n in range(33))
+        raw.sendall(records)
+        with raw.makefile("rb") as stream:
+            response = json.loads(stream.readline())
+            assert response["error"]["code"] == "too_much", response
+            assert stream.readline() == b"", "Overflow must revoke the connection"
+
+
 def main():
     report = {"counted": COUNTED, "mcp": MCP}
     c = None
@@ -294,6 +309,7 @@ def main():
             if os.path.exists(AGENT_SOCK):
                 break
             time.sleep(0.1)
+        queue_overflow()
         c = Client()
         listed = c.rpc("tools/list")["tools"]
         tools = {t["name"] for t in listed}
