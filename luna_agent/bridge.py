@@ -174,6 +174,9 @@ class Search:
     def send(self, request):
         self.counter += 1
         request = dict(request, n=self.counter)
+        if self.deadline is not None and request.get("do") != "hello":
+            remaining = self.remaining(300.0)
+            request["budgetMs"] = max(0, int(remaining * 1000))
         try:
             self.sock.sendall((json.dumps(request) + "\n").encode())
         except OSError:

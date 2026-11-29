@@ -262,7 +262,7 @@ def manual(c, tools):
 
 
 def dashboard(c):
-    result, error = c.tool("run", steps=[
+    result, error = c.tool("run", deadlineMs=30_000, steps=[
         {"open": f"{BASE}/orders"}, {"click": {"role": "button", "name": "Paid orders"}}, {"wait": "3 paid orders"},
         {"expect": {"read": "css:#status", "equals": "3 paid orders"}},
         {"table": "Orders", "limit": 10},
@@ -299,6 +299,34 @@ def queue_overflow():
             assert stream.readline() == b"", "Overflow must revoke the connection"
 
 
+def expired_dispatch():
+    # Eight status requests consume the native pace burst. A queued open
+    # with a one-millisecond budget must never create a tab.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as raw:
+        raw.settimeout(10)
+        raw.connect(AGENT_SOCK)
+        with raw.makefile("rb") as stream:
+            raw.sendall(b'{"do":"hello","client":"deadline fixture","n":0}\n')
+            for _ in range(100):
+                if sv.cmd({"do": "agents"}).get("state") == "asking":
+                    break
+                time.sleep(0.05)
+            sv.cmd({"do": "agents", "action": "allow"})
+            greeting = json.loads(stream.readline())
+            assert "error" not in greeting, greeting
+            requests = [{"do": "status", "n": n} for n in range(1, 9)]
+            requests.append({"do": "open", "url": f"{BASE}/orders", "budgetMs": 1, "n": 9})
+            raw.sendall(b"".join((json.dumps(r) + "\n").encode() for r in requests))
+            replies = [json.loads(stream.readline()) for _ in requests]
+            assert all("error" not in r for r in replies[:8]), replies
+            assert replies[-1]["error"]["code"] == "deadline_exceeded", replies[-1]
+            assert sv.cmd({"do": "agents"}).get("own") == 0
+    for _ in range(100):
+        if sv.cmd({"do": "agents"}).get("state") != "allowed":
+            break
+        time.sleep(0.05)
+
+
 def main():
     report = {"counted": COUNTED, "mcp": MCP}
     c = None
@@ -310,6 +338,7 @@ def main():
                 break
             time.sleep(0.1)
         queue_overflow()
+        expired_dispatch()
         c = Client()
         listed = c.rpc("tools/list")["tools"]
         tools = {t["name"] for t in listed}

@@ -707,7 +707,7 @@ final class AgentControl: ObservableObject {
             let line = session.bytes[session.bytes.startIndex..<newline]
             session.bytes = Data(session.bytes[session.bytes.index(after: newline)...])
             guard !line.isEmpty else { continue }
-            guard let request = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else {
+            guard var request = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else {
                 say(AgentRefusal(code: "bad_request", message: "Not a JSON object").said, to: session)
                 continue
             }
@@ -715,6 +715,12 @@ final class AgentControl: ObservableObject {
                 say(AgentRefusal(code: "too_much", message: "Too many queued requests").said, to: session)
                 end(session, "it sent too much")
                 return
+            }
+            // Stamp on receipt, not when the paced queue eventually dispatches.
+            // Never trust a caller-supplied absolute uptime.
+            request.removeValue(forKey: "_deadlineUptime")
+            if let budget = request["budgetMs"] as? Double, budget.isFinite {
+                request["_deadlineUptime"] = ProcessInfo.processInfo.systemUptime + min(max(budget, 0), 300_000) / 1000
             }
             session.inbox.append(request)
         }
@@ -789,6 +795,14 @@ final class AgentControl: ObservableObject {
         let delay = verb == "hello" ? 0 : session.pace.delay(at: ProcessInfo.processInfo.systemUptime)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak session] in
             guard let self, let session, self.session === session else { return }
+            let deadline = request["_deadlineUptime"] as? Double
+            if verb != "hello", let deadline, deadline <= ProcessInfo.processInfo.systemUptime {
+                self.say(self.reply(AgentRefusal(code: "deadline_exceeded", message: "Command expired before dispatch").said,
+                                    to: request), to: session)
+                session.working = false
+                self.pump(session)
+                return
+            }
             var answered = false
             var expired = false
             let answer: ([String: Any]) -> Void = { [weak self, weak session] out in
@@ -812,7 +826,8 @@ final class AgentControl: ObservableObject {
             // question, are not on a clock.
             if verb != "hello" {
                 let requested = request["timeout"] as? Double ?? 20
-                let patience = min(60, max(1, requested.isFinite ? requested : 20) + 15)
+                let watchdog = min(60, max(1, requested.isFinite ? requested : 20) + 15)
+                let patience = min(watchdog, deadline.map { max(0, $0 - ProcessInfo.processInfo.systemUptime) } ?? watchdog)
                 DispatchQueue.main.asyncAfter(deadline: .now() + patience) {
                     guard !answered else { return }
                     expired = true
