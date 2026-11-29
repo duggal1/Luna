@@ -211,6 +211,11 @@ vtool -set-build-version macos "$MINIMUM" "$SDK" -replace \
 mv "$APP/Contents/MacOS/$NAME.sdk" "$APP/Contents/MacOS/$NAME"
 # The AppleScript dictionary (Scripting.swift): read-only, tabs' addresses
 # and titles. The plist below points to it.
+AGENT="$APP/Contents/Resources/agent"
+mkdir -p "$AGENT/luna_agent" "$AGENT/skill"
+cp luna search-mcp "$AGENT/"
+cp luna_agent/*.py "$AGENT/luna_agent/"
+cp -R skill/luna-browser "$AGENT/skill/"
 cp Search.sdef "$APP/Contents/Resources/"
 
 # Symbols stay out of the app. The linker leaves every function's name and a

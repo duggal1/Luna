@@ -260,6 +260,30 @@ def manual(c, tools):
     return out
 
 
+def dashboard(c):
+    result, error = c.tool("run", steps=[
+        {"open": f"{BASE}/orders"}, {"click": "Paid orders"}, {"wait": "3 paid orders"},
+        {"expect": {"read": "css:#status", "equals": "3 paid orders"}},
+        {"table": "Orders", "limit": 10},
+    ])
+    assert not error, result
+    table, = result["out"]
+    assert table["headers"] == ["Order", "USD cents"], table
+    assert table["rows"] == [["A100", "1250"], ["A102", "875"], ["A103", "2000"]], table
+    assert not table["more"] and not table["clipped"], table
+    total = sum(int(row[1]) for row in table["rows"])
+    assert total == 4125, total
+    short, error = c.tool("read_table", page=result["page"], name="Orders", limit=2)
+    assert not error and short["more"] and short["rows"] == table["rows"][:2], short
+    wrong, error = c.tool("run", page=result["page"], steps=[
+        {"expect": {"read": "css:#status", "equals": "4 orders"}}, {"click": "Paid orders"}
+    ])
+    assert error and wrong["step"] == 0 and wrong["error"]["code"] == "assertion_failed", wrong
+    c.tool("close_tab", page=result["page"])
+    return {"elapsedMs": result["elapsedMs"], "stepMs": result["completedStepMs"],
+            "rows": table["rows"], "totalUsdCents": total, "screenshots": 0}
+
+
 def main():
     report = {"counted": COUNTED, "mcp": MCP}
     c = None
@@ -281,6 +305,11 @@ def main():
             time.sleep(0.1)
         sv.cmd({"do": "agents", "action": "allow"})
         c.answer(n)
+        if "read_table" in tools:
+            report["dashboard"] = dashboard(c)
+            if "--dashboard" in sys.argv:
+                print(json.dumps(report["dashboard"]))
+                return
         x, _ = c.tool("open_tab", counted=False, url=f"{BASE}/product")
         c.tool("close_tab", counted=False, page=x["page"])
         for title, ways in TASKS:

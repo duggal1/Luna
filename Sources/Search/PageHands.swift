@@ -580,9 +580,10 @@ enum PageHands {
     }
 
     /// A picture of the page as it is laid out.
-    static func snapshot(_ web: WKWebView, width: Double?, _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void) {
+    static func snapshot(_ web: WKWebView, width: Double?, rect: CGRect? = nil, _ done: @escaping (Result<NSBitmapImageRep, Error>) -> Void) {
         let shot = WKSnapshotConfiguration()
         shot.afterScreenUpdates = true
+        if let rect { shot.rect = rect }
         if let width { shot.snapshotWidth = NSNumber(value: width) }
         web.takeSnapshot(with: shot) { image, error in
             MainActor.assumeIsolated {

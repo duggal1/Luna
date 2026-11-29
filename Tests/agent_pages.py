@@ -6,6 +6,7 @@ runs can be compared."""
 
 import html
 import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -217,6 +218,8 @@ class Pages(BaseHTTPRequestHandler):
             body = doc(int(url.path.rsplit("/", 1)[1] or 0))
         elif url.path == "/app":
             body = APP
+        elif url.path == "/orders":
+            body = (Path(__file__).parent / "fixtures/orders.html").read_text()
         elif url.path == "/product":
             body = product()
         elif url.path == "/start":

@@ -1,0 +1,22 @@
+name: Agent runtime
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tests/luna_transport.py
+  dashboard:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh debug
+      - name: Drive the isolated WebKit dashboard with the bundled helper
+        env:
+          SEARCH_MCP: ${{ github.workspace }}/build/Search.app/Contents/Resources/agent/search-mcp
+        run: python3 Tests/agent_tasks.py --dashboard
