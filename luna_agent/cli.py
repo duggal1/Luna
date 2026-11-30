@@ -54,12 +54,27 @@ def main():
         sub.add_parser(name)
     sub.add_parser("config").add_argument("client", choices=["claude", "codex", "opencode"])
     sub.add_parser("run").add_argument("--file", type=Path, required=True)
+    setup_parser = sub.add_parser("setup")
+    setup_parser.add_argument("--client", choices=["claude", "codex", "opencode"], required=True)
+    setup_parser.add_argument("--dry-run", action="store_true", help="Inspect the proposed registration without writing it")
     args = parser.parse_args()
     world = args.world or os.environ.get("SEARCH_PROBE")
     command = [str(Path(sys.argv[0]).resolve())]
     if world:
         command.extend(["--world", world])
     command.append("mcp")
+    if args.command == "setup":
+        from .setup import setup
+        from subprocess import TimeoutExpired
+        if world:
+            emit({"error": {"code": "bad_input", "message": "Setup registers the live browser; omit --world"}})
+            return 2
+        try:
+            emit(setup(args.client, command[0], args.dry_run))
+        except (OSError, ValueError, TimeoutExpired) as exc:
+            emit({"error": {"code": "setup_failed", "message": str(exc)}})
+            return 2
+        return 0
     if args.command == "mcp":
         bridge.main()
     elif args.command == "config":

@@ -10,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 Tests/luna_transport.py
+      - run: python3 Tests/luna_setup.py
   dashboard:
     runs-on: macos-26
     timeout-minutes: 30

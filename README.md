@@ -6,7 +6,17 @@ Luna is a fork of Search, a native macOS browser built on WebKit. Coding agents 
 
 Build with `./build.sh` on macOS. Run the browser and enable **Settings → About → Developer → Let coding agents use Search**. The browser asks for consent on the first tool call. If the browser was launched with `SEARCH_PROBE=my-world`, pass `--world my-world` before the adapter command. The default connects to the live browser.
 
-From the checkout, register the checkout's adapter with either command (Python 3 required):
+From the checkout or the bundled agent directory, install the MCP registration and canonical skill with one command (Python 3 required):
+
+```sh
+./luna setup --client claude
+./luna setup --client codex
+./luna setup --client opencode
+```
+
+Use `--dry-run` to inspect changes first. Setup preserves unrelated entries and refuses conflicting registrations or skills. OpenCode JSONC configs require manual merging using `luna config opencode`. Setup verifies the local tool catalog; the browser still controls consent and actual browser access.
+
+Alternatively, register the adapter manually:
 
 ```sh
 claude mcp add luna -- "$PWD/luna" mcp
