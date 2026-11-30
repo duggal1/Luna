@@ -1210,6 +1210,15 @@ final class AgentControl: ObservableObject {
                 let since = Date(), before = tab.address
                 tab.go(to: url)
                 settled(tab, session, since: since, from: before, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
+            case "refresh":
+                let tab = try self.tab(request, session, browser, .drive)
+                guard let address = tab.address, AgentRules.mayLoad(address) else { throw Self.badAddress }
+                let handle = session.handle(for: tab)
+                session.snaps[handle] = (session.snaps[handle] ?? 0) + 1
+                let since = Date()
+                // Fresh GET, not WebKit history POST replay.
+                tab.go(to: address)
+                settled(tab, session, since: since, from: address, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
             case "back", "forward":
                 let tab = try self.tab(request, session, browser, .drive)
                 PageRoom.shared.house(tab)

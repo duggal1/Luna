@@ -261,6 +261,27 @@ def manual(c, tools):
     return out
 
 
+def refresh_fixture(c):
+    page, error = c.tool("open_tab", url=f"{BASE}/refresh")
+    assert not error, page
+    handle = page["page"]
+    observed, error = c.tool("read_page", page=handle)
+    assert not error, observed
+    old = node(observed, "button", "Change")["element"]
+    changed, error = c.tool("click", element=old, look=False)
+    assert not error, changed
+    check, error = c.tool("run", page=handle, steps=[{"expect": {"read": "css:#state", "equals": "changed"}}])
+    assert not error, check
+    refreshed, error = c.tool("refresh_page", page=handle, look=False)
+    assert not error and not refreshed.get("timeout"), refreshed
+    stale, error = c.tool("click", element=old)
+    assert error and stale["error"]["code"] == "stale_element", stale
+    verified, error = c.tool("run", page=handle, steps=[{"expect": {"read": "css:#state", "equals": "initial"}},
+        {"refresh": True}, {"expect": {"read": "css:#state", "equals": "initial"}}])
+    assert not error, verified
+    c.tool("close_tab", page=handle)
+
+
 def dashboard(c):
     result, error = c.tool("run", deadlineMs=30_000, steps=[
         {"open": f"{BASE}/orders"}, {"click": {"role": "button", "name": "Paid orders"}}, {"wait": "3 paid orders"},
@@ -352,6 +373,8 @@ def main():
         c.answer(n)
         if "read_table" in tools:
             report["dashboard"] = dashboard(c)
+            if "refresh_page" in tools:
+                refresh_fixture(c)
             if "--dashboard" in sys.argv:
                 print(json.dumps(report["dashboard"]))
                 return
