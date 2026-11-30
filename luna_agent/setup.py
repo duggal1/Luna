@@ -77,6 +77,38 @@ def opencode_plan(path, command):
     return (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode()
 
 
+def verify_protocol(executable):
+    """Test the actual stdio MCP endpoint, without asking for browser access."""
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "Luna setup", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "ping"},
+    ]
+    try:
+        result = subprocess.run([executable, "mcp"], input="".join(json.dumps(x) + "\n" for x in requests),
+                                capture_output=True, text=True, timeout=10, check=False)
+        if result.returncode != 0:
+            raise ValueError("MCP launcher exited unsuccessfully")
+        lines = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+        if len(lines) != 3 or [x.get("id") for x in lines] != [1, 2, 3]:
+            raise ValueError("MCP response framing or request IDs are invalid")
+        if any(x.get("jsonrpc") != "2.0" or "error" in x for x in lines):
+            raise ValueError("MCP returned an invalid or failed response")
+        if lines[0]["result"]["protocolVersion"] != "2025-11-25":
+            raise ValueError("MCP protocol negotiation failed")
+        tools = lines[1]["result"]["tools"]
+        names = [tool["name"] for tool in tools]
+        if len(names) != len(set(names)) or not {"open_tab", "read_page", "click", "type", "run", "disconnect"} <= set(names):
+            raise ValueError("MCP tool catalog is incomplete or ambiguous")
+        if not all(isinstance(tool.get("inputSchema"), dict) for tool in tools) or lines[2]["result"] != {}:
+            raise ValueError("MCP discovery or ping is invalid")
+        return len(names)
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"Luna MCP self-test failed: {error}") from None
+
+
 def setup(client, executable, dry_run=False):
     command = [str(Path(executable).resolve()), "mcp"]
     if not Path(command[0]).is_file() or not os.access(command[0], os.X_OK):
@@ -90,6 +122,8 @@ def setup(client, executable, dry_run=False):
     if skill.is_symlink() or (skill.exists() and skill.read_bytes() != skill_data):
         raise ValueError(f"A different skill exists at {skill}; remove it explicitly before setup")
     skill_needed = not skill.exists()
+    # Fail before writing client configuration if the launcher cannot speak MCP.
+    tool_count = None if dry_run else verify_protocol(command[0])
     if client == "opencode":
         changed = opencode_plan(config, command)
         plan = {"client": client, "command": command, "config": str(config), "skill": str(skill),
@@ -121,10 +155,8 @@ def setup(client, executable, dry_run=False):
     if not dry_run:
         if skill_needed:
             write_new_or_replace(skill, skill_data)
-        # Prove the executable serves its catalog without requiring browser consent.
-        probe = command_result([command[0], "tools"])
-        if probe.returncode != 0 or not isinstance(json.loads(probe.stdout), list):
-            raise ValueError("Luna tool discovery failed")
-        plan["toolDiscovery"] = "local_catalog_verified"
+        plan["toolDiscovery"] = "stdio_mcp_verified"
+        plan["toolCount"] = tool_count
+        plan["browserAccess"] = "requires_native_consent"
     plan["dryRun"] = dry_run
     return plan
