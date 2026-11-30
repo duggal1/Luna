@@ -261,6 +261,19 @@ def manual(c, tools):
     return out
 
 
+def unverified_field_fixture(c):
+    opened, error = c.tool("open_tab", url=f"{BASE}/refuse-field")
+    assert not error, opened
+    page = opened["page"]
+    refused, error = c.tool("type", page=page, element="Name", text="Test user", submit=True)
+    assert error and refused["error"]["code"] == "unverified", refused
+    refused, error = c.tool("fill", page=page, fields={"Name": "Test user"}, then="Submit")
+    assert error and refused["error"]["code"] == "unverified", refused
+    verified, error = c.tool("run", page=page, steps=[{"expect": {"read":"css:#status", "equals":"not submitted"}}])
+    assert not error, verified
+    c.tool("close_tab", page=page)
+
+
 def refresh_fixture(c):
     page, error = c.tool("open_tab", url=f"{BASE}/refresh")
     assert not error, page
@@ -375,6 +388,7 @@ def main():
             report["dashboard"] = dashboard(c)
             if "refresh_page" in tools:
                 refresh_fixture(c)
+            unverified_field_fixture(c)
             if "--dashboard" in sys.argv:
                 print(json.dumps(report["dashboard"]))
                 return
