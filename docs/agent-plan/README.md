@@ -1,5 +1,7 @@
 # Luna agent-native execution plan
 
+**Current priority:** [Core-first execution plan](CORE.md). The broader roadmap below is retained for later; advanced sessions and concurrent agents are deferred until the single-agent release gate passes.
+
 Status: planning baseline, not a claim of completed capabilities. Base: c2d3bcc2b9cfcfa9320fb388d74f6e3368e39d7f. Source: [use_case.md](../../use_case.md). PRs #1–#5 are merged. Existing runtime has native navigation, semantic observation/actions, ordinary HTML table reads, offscreen PageRoom and screenshot support, one native connection, explicit modern MCP attachment and transport validation. It does not establish isolated production headless workers, safe upload/download tools, durable cross-process state or multi-agent operation. All real scenarios remain UNTESTED absent evidence.
 
 ## Invariants
