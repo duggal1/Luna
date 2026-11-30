@@ -33,8 +33,9 @@ SWIFT_PIXEL = r"""
 import AppKit
 import Foundation
 for path in CommandLine.arguments.dropFirst().filter({ $0 != "--" }) {
-    guard let image = NSBitmapImageRep(contentsOfFile: path),
-          let pixel = image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh / 2)?.usingColorSpace(.deviceRGB) else {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    guard let image = NSBitmapImageRep(data: data),
+          let pixel = image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.deviceRGB) else {
         fatalError("Screenshot is not a readable bitmap")
     }
     print("\(pixel.redComponent) \(pixel.greenComponent) \(pixel.blueComponent)")
@@ -104,8 +105,11 @@ def main():
             first, second = Path(directory, "green.png"), Path(directory, "red.png")
             first.write_bytes(green)
             second.write_bytes(red)
-            run = subprocess.run(["swift", "-e", SWIFT_PIXEL, "--", str(first), str(second)], check=True,
+            script = Path(directory, "pixels.swift")
+            script.write_text(SWIFT_PIXEL, encoding="utf-8")
+            run = subprocess.run(["swift", str(script), str(first), str(second)],
                                  capture_output=True, text=True, timeout=90)
+            assert run.returncode == 0, (run.stdout, run.stderr)
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r

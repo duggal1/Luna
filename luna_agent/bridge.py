@@ -611,8 +611,10 @@ def run_steps(args):
                     raise Refusal("timeout", "Still loading", "Add a wait step, or a longer timeout")
             elif verb == "go":
                 said = search.ask({"do": "go", "page": page, "url": step["go"], "timeout": step.get("timeout", 20)}, 60)
-            elif verb in ("back", "forward"):
-                search.ask({"do": verb, "page": page, "timeout": timeout}, 60)
+            elif verb in ("back", "forward", "refresh"):
+                state = search.ask({"do": verb, "page": page, "timeout": timeout}, 60)
+                if state.get("timeout"):
+                    raise Refusal("timeout", "Navigation did not settle", "Observe the page before retrying")
             elif verb == "click":
                 said = search.ask(dict(target(step["click"], page), do="click", timeout=timeout), 60)
                 page = said.get("page") or page
@@ -728,7 +730,7 @@ STEP_DOC = (
     "Do several steps in ONE call; only read steps return anything. Steps, in order: {open: url} | {go: url} | "
     "{click: el} | {fill: {el: text|true|false}, submit?: true} | {press: key} | {wait: text|{text,url,role,name,gone}} | "
     "{read: page|outline|§section|find:words|css:sel|url|title, match?: regex, chars?: n} | {back: true} | "
-    "{table: exact caption, limit?: 1..25} | {expect: {read: css:selector, equals: exact text}} | "
+    "{refresh: true} | {table: exact caption, limit?: 1..25} | {expect: {read: css:selector, equals: exact text}} | "
     "{scroll: top|bottom|dy|el}. el: handle, the words it says (label, text, placeholder), or css:<selector> "
     "(tags, #id, .class, :nth-child, :not, [name|type|role|aria-label|placeholder|data-testid]; no :has, value, href). "
     "Any step may set page. Stops at the first failure, returning the step, the error and an outline. "
@@ -819,6 +821,9 @@ TOOLS = [
         "Send a tab of yours to another address; returns its outline (look: false to skip).",
         page_arg({"url": {"type": "string"}, "timeout": SECONDS, "look": LOOK}, ("page", "url")),
     ),
+    ("refresh_page", acting("refresh", ["page", "timeout"], look=True),
+     "Navigate afresh to the current HTTP(S) URL in an owned tab using GET, not POST replay. Reobserve after refresh.",
+     page_arg({"timeout": {"type": "number", "minimum": 1, "maximum": 30}, "look": LOOK})),
     ("back", acting("back", ["page", "timeout"], look=True), "Go back; returns the outline.",
      page_arg({"timeout": SECONDS, "look": LOOK})),
     ("forward", acting("forward", ["page", "timeout"], look=True), "Go forward; returns the outline.",
