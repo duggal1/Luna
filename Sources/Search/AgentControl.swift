@@ -1194,6 +1194,18 @@ final class AgentControl: ObservableObject {
             switch verb {
             case "status":
                 answer(["allowed": true, "seesTabs": session.consent.seesTabs, "client": session.client])
+            case "presentation":
+                let tab = try self.tab(request, session, browser, .drive)
+                let window = tab.built?.window
+                let onScreen = window.map { host in
+                    NSScreen.screens.contains { $0.frame.intersects(host.frame) }
+                } ?? false
+                let isRoom = window != nil && window === PageRoom.shared.window
+                let mode = isRoom && !onScreen ? "offscreen" : window == nil ? "unhosted" : "windowed"
+                answer(["page": session.handle(for: tab), "mode": mode,
+                        "intersectsScreen": onScreen, "keyWindow": window?.isKeyWindow ?? false,
+                        "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
+                        "displayServerFree": false, "maxAgentConnections": 1])
             case "tabs":
                 tabs(session, browser, answer)
             case "open":
