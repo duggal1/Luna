@@ -14,7 +14,7 @@ From the checkout or the bundled agent directory, install the MCP registration a
 ./luna setup --client opencode
 ```
 
-Use `--dry-run` to inspect changes first. Setup preserves unrelated entries and refuses conflicting registrations or skills. OpenCode JSONC configs require manual merging using `luna config opencode`. Setup verifies the local tool catalog; the browser still controls consent and actual browser access.
+Use `--dry-run` to inspect changes first. Setup preserves unrelated entries and refuses conflicting registrations or skills. OpenCode JSONC configs require manual merging using `luna config opencode`. Setup verifies the actual stdio MCP initialization, tool discovery and ping before modifying configuration. This does not claim the client has connected to the browser: native consent and actual browser access are separate.
 
 Alternatively, register the adapter manually:
 

@@ -40,6 +40,22 @@ class Setup(unittest.TestCase):
                 setup.write_new_or_replace(path, b"{}")
             self.assertEqual(alternate.read_text(), "// keep me\n{}")
 
+    def test_failed_protocol_check_does_not_write_configuration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config = root / "opencode.json"
+            skill = root / "skills/luna-browser/SKILL.md"
+            with patch.object(setup, "locations", return_value=(config, skill)), patch.object(setup.shutil, "which", return_value="/bin/true"), patch.object(setup, "verify_protocol", side_effect=ValueError("bad protocol")):
+                with self.assertRaisesRegex(ValueError, "bad protocol"):
+                    setup.setup("opencode", ROOT / "luna")
+                self.assertFalse(config.exists())
+                self.assertFalse(skill.exists())
+
+    def test_real_launcher_protocol_and_invalid_launcher(self):
+        self.assertGreater(setup.verify_protocol(str(ROOT / "luna")), 5)
+        with self.assertRaisesRegex(ValueError, "MCP self-test failed"):
+            setup.verify_protocol("/bin/true")
+
     def test_preview_and_apply_with_one_command(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -51,7 +67,7 @@ class Setup(unittest.TestCase):
                 self.assertFalse(config.exists())
                 self.assertFalse(skill.exists())
                 result = setup.setup("opencode", ROOT / "luna")
-                self.assertEqual(result["toolDiscovery"], "local_catalog_verified")
+                self.assertEqual(result["toolDiscovery"], "stdio_mcp_verified")
                 self.assertEqual(skill.read_bytes(), (ROOT / "skill/luna-browser/SKILL.md").read_bytes())
                 self.assertEqual(setup.setup("opencode", ROOT / "luna")["registration"], "unchanged")
 
