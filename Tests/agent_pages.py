@@ -218,6 +218,10 @@ class Pages(BaseHTTPRequestHandler):
             body = doc(int(url.path.rsplit("/", 1)[1] or 0))
         elif url.path == "/app":
             body = APP
+        elif url.path == "/refuse-field":
+            body = """<!doctype html><title>Reject field</title>
+<form action="/receipt"><label>Name<input name="name" oninput="this.value=''"></label>
+<button>Submit</button></form><p id="status">not submitted</p>"""
         elif url.path == "/refresh":
             body = """<!doctype html><title>Refresh fixture</title><button id=change onclick="document.getElementById('state').textContent='changed'">Change</button><p id=state>initial</p>"""
         elif url.path == "/orders":

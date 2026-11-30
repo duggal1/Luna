@@ -1758,6 +1758,10 @@ final class AgentControl: ObservableObject {
         }
         func finish(_ out: [String: Any]) {
             guard request["submit"] as? Bool == true else { return answer(out) }
+            guard out["verified"] as? Bool == true else {
+                return answer(AgentRefusal(code: "unverified", message: "Field value was not verified; form was not submitted",
+                                           hint: "Observe the form before retrying.").said)
+            }
             let since = Date(), before = tab.address
             touch("submit", "") { [weak self] _ in
                 self?.settled(tab, session, since: since, from: before, timeout: request["timeout"] as? Double ?? 10) { state in

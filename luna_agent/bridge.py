@@ -414,7 +414,7 @@ def put(element, value, page, timeout=10, submit=False):
     """One field filled, as type or check would on their own."""
     if isinstance(value, bool):
         said = search.ask(dict(target(element, page), do="check", on=value), 40)
-        return said, said.get("verified", True)
+        return said, said.get("on") is value and said.get("verified", True) is True
     request = dict(target(element, page), do="type", text=str(value))
     if submit:
         request.update(submit=True, timeout=timeout)
@@ -432,7 +432,16 @@ def tool_fill(args):
     if not isinstance(fields, dict) or not fields and not args.get("then"):
         raise Refusal("bad_request", "fill needs fields: {element: text, or true/false for a checkbox or radio}")
     page = page_of(args, *fields.keys(), args.get("then"))
-    done, unverified, last_text = 0, [], None
+    if args.get("then") and args.get("submit"):
+        raise Refusal("bad_request", "Choose then or submit, not both")
+    if args.get("submit") and not any(isinstance(value, str) for value in fields.values()):
+        raise Refusal("bad_request", "submit needs a text field")
+    # Validate locators before mutating the first field.
+    for element in fields:
+        target(element, page)
+    if args.get("then"):
+        target(args["then"], page)
+    done, last_text = 0, None
     for element, value in fields.items():
         try:
             _, ok = put(element, value, page)
@@ -444,22 +453,26 @@ def tool_fill(args):
             last_text = (element, str(value))
         done += 1
         if not ok:
-            unverified.append(element)
+            return {"error": {"code": "unverified", "message": "Field value not verified; no submission attempted",
+                              "hint": "Observe the form before retrying."},
+                    "page": page, "filled": done - 1, "at": element}
     answer = {"page": page, "filled": done}
-    if unverified:
-        answer["unverified"] = unverified
     try:
         if args.get("then"):
             answer.update(search.ask(dict(target(args["then"], page), do="click", timeout=args.get("timeout", 10)), 60))
         elif args.get("submit"):
             if not last_text:
                 raise Refusal("bad_request", "submit sends the form of a text field filled here: give one, or then")
-            sent, _ = put(last_text[0], last_text[1], page, args.get("timeout", 10), submit=True)
+            sent, ok = put(last_text[0], last_text[1], page, args.get("timeout", 10), submit=True)
+            if not ok:
+                raise Refusal("effect_unknown", "Submission could not be verified", "Observe site state; do not replay.")
             answer.update({k: v for k, v in sent.items() if k in ("url", "title", "loading", "timeout")})
     except Refusal as refusal:
         out = refusal.said()
         out.update(answer)
         return out
+    if answer.get("timeout"):
+        raise Refusal("effect_unknown", "Form action did not settle", "Observe site state; do not replay.")
     return looked(answer, answer.get("page"), args, True)
 
 
@@ -611,6 +624,8 @@ def run_steps(args):
                     raise Refusal("timeout", "Still loading", "Add a wait step, or a longer timeout")
             elif verb == "go":
                 said = search.ask({"do": "go", "page": page, "url": step["go"], "timeout": step.get("timeout", 20)}, 60)
+                if said.get("timeout") or said.get("failure"):
+                    raise Refusal("navigation_incomplete", "Navigation did not complete", "Observe the page before proceeding.")
             elif verb in ("back", "forward", "refresh"):
                 state = search.ask({"do": verb, "page": page, "timeout": timeout}, 60)
                 if state.get("timeout"):
@@ -618,6 +633,8 @@ def run_steps(args):
             elif verb == "click":
                 said = search.ask(dict(target(step["click"], page), do="click", timeout=timeout), 60)
                 page = said.get("page") or page
+                if said.get("timeout"):
+                    raise Refusal("effect_unknown", "Click did not settle", "Observe site state; do not replay.")
             elif verb == "fill":
                 fields = step["fill"]
                 if not isinstance(fields, dict) or not fields:
@@ -625,7 +642,9 @@ def run_steps(args):
                 items = list(fields.items())
                 for n, (element, value) in enumerate(items):
                     last = n == len(items) - 1
-                    _, ok = put(element, value, page, timeout, submit=bool(step.get("submit")) and last)
+                    field, ok = put(element, value, page, timeout, submit=bool(step.get("submit")) and last)
+                    if field.get("timeout"):
+                        raise Refusal("effect_unknown", "Form action did not settle", "Observe site state; do not replay.")
                     if not ok:
                         raise Refusal("unverified", f"{element!r} doesn't hold what was typed")
             elif verb == "press":

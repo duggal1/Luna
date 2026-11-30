@@ -200,6 +200,41 @@ class Transport(unittest.TestCase):
                     p.stdout.close()
                     p.stderr.close()
 
+    def test_unverified_form_stops_before_submission(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        for field, value, reply in (("Email", "a@example.test", {"verified": False}),
+                                    ("Terms", True, {"changed": True}),
+                                    ("Terms", True, {"on": False, "verified": False})):
+            with patch.object(bridge.search, "ask", return_value=reply) as ask:
+                out = bridge.call("fill", {"page": "p1", "fields": {field: value}, "then": "Submit"})
+                self.assertTrue(out["isError"], out)
+                self.assertEqual(json.loads(out["content"][0]["text"])["error"]["code"], "unverified")
+                self.assertEqual(ask.call_count, 1)
+                self.assertNotEqual(ask.call_args.args[0]["do"], "click")
+        with patch.object(bridge.search, "ask") as ask:
+            out = bridge.call("fill", {"page": "p1", "fields": {"Terms": True}, "submit": True})
+            self.assertTrue(out["isError"])
+            ask.assert_not_called()
+
+    def test_run_does_not_continue_after_unsettled_action(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        for step, code in (({"go": "https://example.test"}, "navigation_incomplete"),
+                           ({"click": "Submit"}, "effect_unknown"),
+                           ({"fill": {"Email": "a@example.test"}, "submit": True}, "effect_unknown")):
+            with patch.object(bridge.search, "ask", return_value={"page": "p1", "timeout": True, "verified": True}) as ask:
+                out = bridge.call("run", {"page": "p1", "steps": [step, {"click": "Next"}]})
+                self.assertTrue(out["isError"], out)
+                record = json.loads(out["content"][0]["text"])
+                self.assertEqual(record["error"]["code"], code)
+                self.assertEqual(record["step"], 0)
+                self.assertEqual(ask.call_count, 1)
+
     def test_refresh_preflight_and_discovery(self):
         catalog = json.loads(execute("luna", "tools").stdout)
         self.assertIn("refresh_page", {tool["name"] for tool in catalog})
