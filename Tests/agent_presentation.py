@@ -1,0 +1,130 @@
+"""Native offscreen proof, not a claim of true headless or parallel workers."""
+import base64
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+
+from agent_tasks import Client, sv
+
+sv.use("agent-presentation")
+
+
+class Fixture(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"""<!doctype html><title>Presentation</title>
+<style>html,body{margin:0;min-height:100vh;background:#00ff00}button{position:absolute;top:150px;left:10px}</style>
+<button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>"""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+SWIFT_PIXEL = r"""
+import AppKit
+import Foundation
+for path in CommandLine.arguments.dropFirst().filter({ $0 != "--" }) {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    guard let image = NSBitmapImageRep(data: data),
+          let pixel = image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.deviceRGB) else {
+        fatalError("Screenshot is not a readable bitmap")
+    }
+    print("\(pixel.redComponent) \(pixel.greenComponent) \(pixel.blueComponent)")
+}
+"""
+
+
+def capture(client, page):
+    out = client.rpc("tools/call", {"name": "screenshot", "arguments": {"page": page, "region": [0, 0, 100, 100]}})
+    assert not out.get("isError"), out
+    img = next(x for x in out["content"] if x["type"] == "image")
+    metadata = json.loads(next(x["text"] for x in out["content"] if x["type"] == "text"))
+    png = base64.b64decode(img["data"], validate=True)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", png[16:24])
+    assert width == metadata["width"] and height == metadata["height"] and width > 0 and height > 0
+    return png
+
+
+def state(client, page):
+    out, error = client.tool("page_presentation", page=page)
+    assert not error, out
+    assert out["mode"] == "offscreen" and out["displayServerFree"] is False, out
+    assert not out["intersectsScreen"] and not out["keyWindow"] and not out["mainWindow"], out
+    assert out["maxAgentConnections"] == 1, out
+    return out
+
+
+def human_tabs():
+    return {tab["id"] for tab in sv.cmd({"do": "tabs"})["tabs"] if not tab.get("bench")}
+
+
+def main():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    client = None
+    try:
+        sv.setup(agents=True)
+        sv.launch()
+        for _ in range(100):
+            if Path(sv.SUPPORT, "Agent", "agent.sock").exists():
+                break
+            time.sleep(0.1)
+        client = Client()
+        request = client.send("tools/call", {"name":"list_tabs","arguments":{}})
+        for _ in range(100):
+            if sv.cmd({"do":"agents"}).get("state") == "asking":
+                break
+            time.sleep(0.1)
+        sv.cmd({"do":"agents","action":"allow"})
+        assert not client.answer(request).get("isError")
+        tabs = human_tabs()
+        opened, error = client.tool("open_tab", url=f"http://127.0.0.1:{server.server_port}/")
+        assert not error, opened
+        page = opened["page"]
+        before = state(client, page)
+        green = capture(client, page)
+        changed, error = client.tool("click", page=page, element="Change color")
+        assert not error, changed
+        waited, error = client.tool("wait_for", page=page, text="Changed")
+        assert not error and waited.get("met"), waited
+        red = capture(client, page)
+        after = state(client, page)
+        assert before["appActive"] == after["appActive"], (before, after)
+        assert human_tabs() == tabs
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory, "green.png"), Path(directory, "red.png")
+            first.write_bytes(green)
+            second.write_bytes(red)
+            script = Path(directory, "pixels.swift")
+            script.write_text(SWIFT_PIXEL, encoding="utf-8")
+            run = subprocess.run(["swift", str(script), str(first), str(second)],
+                                 capture_output=True, text=True, timeout=90)
+            assert run.returncode == 0, (run.stdout, run.stderr)
+            g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
+            assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
+            assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
+        client.tool("close_tab", page=page)
+        print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
+                          "normalTabsUnchanged":True, "keyWindow":False, "displayServerFree":False}))
+    finally:
+        if client:
+            try:
+                client.tool("disconnect")
+            finally:
+                client.close()
+        sv.finish()
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

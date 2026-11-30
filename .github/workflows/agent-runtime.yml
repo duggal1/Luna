@@ -22,3 +22,7 @@ jobs:
         env:
           SEARCH_MCP: ${{ github.workspace }}/build/Search.app/Contents/Resources/agent/search-mcp
         run: python3 Tests/agent_tasks.py --dashboard
+      - name: Verify offscreen input and screenshot pixels
+        env:
+          SEARCH_MCP: ${{ github.workspace }}/build/Search.app/Contents/Resources/agent/search-mcp
+        run: python3 Tests/agent_presentation.py
