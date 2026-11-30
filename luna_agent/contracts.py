@@ -6,7 +6,7 @@ MAX_REQUEST_BYTES = 1 << 20
 MAX_REPLY_BYTES = 24 << 20
 DEFAULT_DEADLINE_MS = 60_000
 MAX_STEPS = 40
-STEPS = ("open", "go", "click", "fill", "press", "wait", "read", "back", "forward", "scroll", "table", "expect")
+STEPS = ("open", "go", "click", "fill", "press", "wait", "read", "back", "forward", "refresh", "scroll", "table", "expect")
 
 
 def parse(raw):
@@ -145,7 +145,7 @@ def workflow(args):
             require(isinstance(value, dict) and bool(value) and all(nonempty(k) and type(v) in (str, bool) for k, v in value.items()), "invalid fields")
             require(type(step.get("submit", False)) is bool, "invalid submit flag")
             require(not step.get("submit") or isinstance(list(value.values())[-1], str), "submit requires a final text field")
-        elif verb in ("back", "forward"):
+        elif verb in ("back", "forward", "refresh"):
             require(value is True, "expected true")
         elif verb == "scroll":
             require(locator(value) or type(value) in (int, float), "invalid scroll target")

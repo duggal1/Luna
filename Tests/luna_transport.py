@@ -200,6 +200,15 @@ class Transport(unittest.TestCase):
                     p.stdout.close()
                     p.stderr.close()
 
+    def test_refresh_preflight_and_discovery(self):
+        catalog = json.loads(execute("luna", "tools").stdout)
+        self.assertIn("refresh_page", {tool["name"] for tool in catalog})
+        result = execute("luna", "jsonl", lines=[{"id": 1, "tool": "run",
+            "arguments": {"steps": [{"open": "https://example.org"}, {"refresh": False}]}}])
+        self.assertEqual(json.loads(result.stdout)["result"]["error"]["code"], "bad_request")
+        result = execute("luna", "jsonl", lines=[{"id": 2, "tool": "refresh_page", "arguments": {}}])
+        self.assertEqual(json.loads(result.stdout)["result"]["error"]["code"], "bad_request")
+
     def test_client_configs(self):
         cmd = [str(ROOT / "luna"), "--world", "test", "mcp"]
         for client in ("opencode", "claude", "codex"):
