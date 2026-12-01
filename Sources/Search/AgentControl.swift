@@ -1733,12 +1733,18 @@ final class AgentControl: ObservableObject {
             case .success(let seen):
                 guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
                 let since = Date()
-                guard let at = seen["at"] as? [Double], PageHands.click(tab.web, at: at) else {
+                guard let at = seen["at"] as? [Double] else {
                     answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
                     return
                 }
-                if session.own.contains(tab.id) {
-                    AgentCursor.shared.show(tab.web, at: at, mode: AgentPointerMode(css: seen["_agentClickStyle"] as? String), clicked: true)
+                let web = tab.web
+                guard PageHands.click(web, at: at, onDown: {
+                    if session.own.contains(tab.id) {
+                        AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: seen["_agentClickStyle"] as? String), clicked: true)
+                    }
+                }) else {
+                    answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
+                    return
                 }
                 self.settled(tab, session, since: since, from: before, timeout: request["timeout"] as? Double ?? 10) { out in
                     var out = out

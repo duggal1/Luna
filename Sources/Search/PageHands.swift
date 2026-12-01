@@ -210,7 +210,9 @@ enum PageScripts {
           q = parts.join(' > ');
           if (document.querySelector(q) !== el) q = null;
         }
-        return JSON.stringify({ ok: true, selector: q, at: [Math.round(x), Math.round(y)], _agentClickStyle: strict ? getComputedStyle(hit).cursor : null });
+        var clicked = { ok: true, selector: q, at: [Math.round(x), Math.round(y)] };
+        if (strict) clicked._agentClickStyle = getComputedStyle(hit).cursor;
+        return JSON.stringify(clicked);
       }
       if (how === 'press') { el.click(); return JSON.stringify({ ok: true }); }
       if (how === 'scroll') {
@@ -542,7 +544,8 @@ enum PageHands {
     /// A click at a point in the view's own top-left points. "middle" for
     /// the middle button.
     @discardableResult
-    static func click(_ view: WKWebView, at point: [Double], held: NSEvent.ModifierFlags = [], middle: Bool = false) -> Bool {
+    static func click(_ view: WKWebView, at point: [Double], held: NSEvent.ModifierFlags = [], middle: Bool = false,
+                      onDown: () -> Void = {}) -> Bool {
         guard let local = localPoint(view, at: point), let window = view.window else { return false }
         let spot = view.convert(local, to: nil)
         let types: [NSEvent.EventType] = middle ? [.otherMouseDown, .otherMouseUp] : [.leftMouseDown, .leftMouseUp]
@@ -558,8 +561,8 @@ enum PageHands {
                 if let again = NSEvent(cgEvent: raw) { event = again }
             }
             switch type {
-            case .leftMouseDown: view.mouseDown(with: event)
-            case .otherMouseDown: view.otherMouseDown(with: event)
+            case .leftMouseDown: onDown(); view.mouseDown(with: event)
+            case .otherMouseDown: onDown(); view.otherMouseDown(with: event)
             case .otherMouseUp: view.otherMouseUp(with: event)
             default: view.mouseUp(with: event)
             }

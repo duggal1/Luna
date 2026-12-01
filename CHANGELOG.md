@@ -11,6 +11,8 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+- A blue, theme-aware cursor shows where a coding agent acts on a visible browser page, without moving the Mac's pointer.
+
 ### Held back
 
 Not in this version, kept on main for a later one:
