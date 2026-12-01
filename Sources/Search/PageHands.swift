@@ -168,6 +168,16 @@ enum PageScripts {
       if (!el || !el.isConnected) return no('detached', 'That element is no longer in the page');
       // Choosing a file is a person's to do: never from here.
       if (strict && el.tagName === 'INPUT' && /^file$/i.test(el.type || '')) return no('file_input', 'Choosing files is left to you');
+      // Native visual metadata, never passed through to the agent.
+      function cursor(out) {
+        if (!strict || !el.isConnected || !visible(el)) return JSON.stringify(out);
+        var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (r.width > 0 && r.height > 0 && x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) {
+          out._agentCursor = [x, y];
+          out._agentCursorStyle = getComputedStyle(el).cursor;
+        }
+        return JSON.stringify(out);
+      }
       if (how === 'click') {
         if (el.disabled) return no('disabled', 'That element is disabled');
         el.scrollIntoView({ block: 'center', inline: 'center' });
@@ -200,12 +210,12 @@ enum PageScripts {
           q = parts.join(' > ');
           if (document.querySelector(q) !== el) q = null;
         }
-        return JSON.stringify({ ok: true, selector: q, at: [Math.round(x), Math.round(y)] });
+        return JSON.stringify({ ok: true, selector: q, at: [Math.round(x), Math.round(y)], _agentClickStyle: strict ? getComputedStyle(hit).cursor : null });
       }
       if (how === 'press') { el.click(); return JSON.stringify({ ok: true }); }
       if (how === 'scroll') {
         el.scrollIntoView({ block: 'center', inline: 'nearest' });
-        return JSON.stringify({ ok: true, scrollY: Math.round(scrollY) });
+        return cursor({ ok: true, scrollY: Math.round(scrollY) });
       }
       // Whether a checkbox, radio or switch is on: for fill, which clicks
       // one only when it isn't already as asked.
@@ -226,13 +236,15 @@ enum PageScripts {
         if (!opt) return no('no_option', 'No option says that: ' + opts.slice(0, 12).map(function (o) { return o.label.trim(); }).join(', ') +
           (opts.length > 12 ? ', … (' + opts.length + ' in all)' : ''));
         if (opt.disabled) return no('not_editable', 'That option is disabled');
-        if (how === 'set' && !opt.selected) {
+        var changed = how === 'set' && !opt.selected;
+        if (changed) {
           el.focus();
           opt.selected = true;
           el.dispatchEvent(new Event('input', { bubbles: true }));
           el.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        return JSON.stringify({ ok: true, verified: opt.selected, chose: opt.label.trim().slice(0, 80) });
+        var selected = { ok: true, verified: opt.selected, chose: opt.label.trim().slice(0, 80) };
+        return changed ? cursor(selected) : JSON.stringify(selected);
       }
       if (!editable(el) && !(how === 'submit' && el.tagName === 'SELECT')) return no('not_editable', 'That element is not a text field');
       if (el.disabled || el.readOnly) return no('not_editable', 'That field is disabled or read-only');
@@ -249,8 +261,8 @@ enum PageScripts {
         }
         // What the field should hold once typed into, kept here when it is
         // secret: what it held before is not for whoever asked.
-        if (secret(el)) { kept.want = want; return JSON.stringify({ ok: true, want: null }); }
-        return JSON.stringify({ ok: true, want: want });
+        if (secret(el)) { kept.want = want; return cursor({ ok: true, want: null }); }
+        return cursor({ ok: true, want: want });
       }
       if (how === 'set') {
         el.focus();
@@ -277,7 +289,7 @@ enum PageScripts {
       var expected = how === 'verify' ? (text === null ? kept.want : text) : want;
       var out = { ok: true, verified: got === expected };
       if (!out.verified && !secret(el)) out.holds = String(got).slice(0, 500);
-      return JSON.stringify(out);
+      return how === 'set' ? cursor(out) : JSON.stringify(out);
     })
     """#
 
@@ -518,18 +530,20 @@ enum PageScripts {
 /// menus hears it, and never moving the pointer.
 @MainActor
 enum PageHands {
+    /// The exact same CSS-to-native point for input and visual reporting.
+    static func localPoint(_ view: WKWebView, at point: [Double]) -> NSPoint? {
+        guard point.count == 2, point.allSatisfy(\.isFinite) else { return nil }
+        let zoom = view.pageZoom > 0 ? Double(view.pageZoom) : 1
+        let x = point[0] * zoom, y = point[1] * zoom
+        guard x.isFinite, y.isFinite else { return nil }
+        return NSPoint(x: view.bounds.minX + x, y: view.isFlipped ? view.bounds.minY + y : view.bounds.maxY - y)
+    }
+
     /// A click at a point in the view's own top-left points. "middle" for
     /// the middle button.
     @discardableResult
     static func click(_ view: WKWebView, at point: [Double], held: NSEvent.ModifierFlags = [], middle: Bool = false) -> Bool {
-        guard point.count == 2, let window = view.window else { return false }
-        // The page measures in its own CSS pixels; zoomed (View › Zoom In,
-        // a site's own zoom, Settings' page zoom) each is that many of the
-        // view's points. Taken as points, a click at 125% landed a quarter
-        // short, above most links (#1464).
-        let zoom = view.pageZoom > 0 ? Double(view.pageZoom) : 1
-        let x = point[0] * zoom, y = point[1] * zoom
-        let local = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y)
+        guard let local = localPoint(view, at: point), let window = view.window else { return false }
         let spot = view.convert(local, to: nil)
         let types: [NSEvent.EventType] = middle ? [.otherMouseDown, .otherMouseUp] : [.leftMouseDown, .leftMouseUp]
         for type in types {

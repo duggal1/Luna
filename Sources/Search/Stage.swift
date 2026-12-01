@@ -297,6 +297,44 @@ final class StageView: NSView {
     /// Now there is one fact and one rule: show `wanted`, and put that right on
     /// every layout. Nothing to fall out of step with.
     private weak var wanted: NSView?
+    private var agentCursor: AgentCursorOverlay?
+
+    /// Never present a marker on a hidden or background page.
+    func presentAgentCursor(on web: WKWebView, at local: NSPoint, mode: AgentPointerMode, clicked: Bool) -> Bool {
+        guard wanted === web, web.superview === self, web.alphaValue > 0.01,
+              !web.isHiddenOrHasHiddenAncestor, web.bounds.contains(local),
+              web.fullscreenState == .notInFullscreen,
+              let window, window.isVisible, !window.isMiniaturized,
+              NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else {
+            clearAgentCursor()
+            return false
+        }
+        if agentCursor?.web !== web { clearAgentCursor() }
+        let overlay: AgentCursorOverlay
+        if let current = agentCursor { overlay = current }
+        else {
+            overlay = AgentCursorOverlay(web: web)
+            agentCursor = overlay
+            addSubview(overlay, positioned: .above, relativeTo: web)
+        }
+        overlay.frame = web.frame
+        let point = overlay.convert(local, from: web)
+        overlay.reveal(at: point, mode: mode, clicked: clicked) { [weak self, weak overlay] in
+            guard let self, self.agentCursor === overlay else { return }
+            self.clearAgentCursor()
+        }
+        return true
+    }
+
+    func clearAgentCursor() {
+        agentCursor?.removeFromSuperview()
+        agentCursor = nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { clearAgentCursor() }
+    }
 
     /// A page on its way out to the floating window (Browser.lift), kept
     /// here unseen under the one on show until the little window takes it,
@@ -487,6 +525,9 @@ final class StageView: NSView {
         super.layout()
         applyCard()
         settle()
+        if let cursor = agentCursor, cursor.web?.frame != cursor.frame || cursor.web?.alphaValue == 0 {
+            clearAgentCursor()
+        }
         // The glass under the window leaves the page out only while it
         // stands still (GlassPanes).
         GlassPanes.unsettle(window)
@@ -522,6 +563,7 @@ final class StageView: NSView {
             dock.removeFromSuperview()
         }
         let chosen = page !== wanted
+        if chosen { clearAgentCursor() }
         if chosen, let leaving = wanted as? WKWebView, leaving.fullscreenState != .notInFullscreen,
            subviews.contains(where: Self.isPlaceholder) {
             leftFullScreen = leaving
@@ -628,7 +670,7 @@ final class StageView: NSView {
         let homeHere = awayFromHere.map { $0.superview === self } ?? false
         let stale = !anyPageAway() && (!homeHere || overdue)
         var landed = false
-        for view in subviews where view !== wanted && !(docked && Self.isInspector(view)) {
+        for view in subviews where view !== wanted && view !== agentCursor && !(docked && Self.isInspector(view)) {
             if Self.isPlaceholder(view), stale {
                 view.removeFromSuperview()
                 continue
