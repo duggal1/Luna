@@ -22,7 +22,12 @@ enum Palette {
     /// bookmarks bar and the gaps share it, a touch off the page's white, so
     /// the card reads as one (see CardEdge).
     static let frame = Color(nsColor: NS.frame)
-    /// The only two that aren't grey: a connection nobody can read on the
+    /// Borderless material for the few controls that need a separate surface.
+    static let control = Color(nsColor: NS.control)
+    static let raised = Color(nsColor: NS.raised)
+    /// Blue marks actual coding-agent activity, independent of the Mac's chosen accent.
+    static let agentActivity = Color(nsColor: NS.agentActivity)
+    /// Connection security: a connection nobody can read on the
     /// way, and one anybody can (see SiteCard.swift).
     static let safe = Color(nsColor: NS.safe)           // green-700 · green-400
     static let unsafe = Color(nsColor: NS.unsafe)       // amber-700 · amber-400
@@ -30,14 +35,19 @@ enum Palette {
     /// The same colours for the AppKit corners of the app — a text field's
     /// ink, a window's background — which want an NSColor and keep it.
     enum NS {
-        static let ground = pair(1.0, 0.11)
-        static let ink = pair(0.09, 0.93)
-        static let muted = pair(0.55, 0.58)
-        static let faint = pair(0.83, 0.32)
-        static let hairline = pair(0.91, 0.20)
-        static let wash = pair(0.937, 0.175)
-        static let hover = pair(0.965, 0.15)
-        static let frame = pair(0.955, 0.075)
+        // Exact neutral sRGB surfaces; no colored tint in the browser chrome.
+        static let ground = pair(1, 10.0 / 255)
+        static let ink = pair(0, 245.0 / 255)
+        static let muted = pair(82.0 / 255, 163.0 / 255)
+        static let faint = pair(211.0 / 255, 82.0 / 255)
+        static let hairline = pair(230.0 / 255, 38.0 / 255)
+        static let wash = pair(236.0 / 255, 31.0 / 255)
+        static let hover = pair(245.0 / 255, 20.0 / 255)
+        static let frame = pair(250.0 / 255, 0)
+        static let control = pair(245.0 / 255, 17.0 / 255)
+        static let raised = pair(1, 23.0 / 255)
+        static let agentActivity = tint(light: (37.0 / 255, 99.0 / 255, 235.0 / 255),
+                                        dark: (96.0 / 255, 165.0 / 255, 250.0 / 255))
         /// The resting traffic lights, drawn by hand when the app is behind.
         static let resting = pair(0.80, 0.30)
         static let safe = tint(light: (0.08, 0.50, 0.24), dark: (0.29, 0.87, 0.50))
@@ -53,7 +63,8 @@ enum Palette {
         private static func pair(_ light: CGFloat, _ dark: CGFloat) -> NSColor {
             NSColor(name: nil) { appearance in
                 let dim = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                return NSColor(white: dim ? dark : light, alpha: 1)
+                let v = dim ? dark : light
+                return NSColor(srgbRed: v, green: v, blue: v, alpha: 1)
             }
         }
     }
@@ -95,11 +106,11 @@ struct Greys {
     static let white = Greys(wash: shade(0.063, 0.073), hover: shade(0.035, 0.045),
                              tile: shade(0.063, 0.073).opacity(0.55), pinLive: shade(0.10, 0.112),
                              washOnTile: shade(0.0294, 0.0342), hoverOnTile: shade(0.004, 0.005),
-                             muted: shade(0.45, 0.5281), faint: shade(0.17, 0.236))
+                             muted: shade(0.68, 0.62), faint: shade(0.17, 0.236))
     static let frame = Greys(wash: shade(0.0628, 0.0865), hover: shade(0.0419, 0.0595),
                              tile: shade(0.0314, 0.0432), pinLive: shade(0.0995, 0.1243),
                              washOnTile: shade(0.0324, 0.0452), hoverOnTile: shade(0.0108, 0.0169),
-                             muted: shade(0.4241, 0.5459), faint: shade(0.1309, 0.2649))
+                             muted: shade(0.67, 0.64), faint: shade(0.1309, 0.2649))
 
     private static func shade(_ light: CGFloat, _ dark: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
