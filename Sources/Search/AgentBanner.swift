@@ -70,7 +70,6 @@ private struct AgentStatusFace: View {
     @ObservedObject var session: AgentSession
     let style: AgentStatus.Style
     @ObservedObject var prefs: Preferences
-    @Environment(\.greys) private var greys
     @State private var hovering = false
 
     var body: some View {
@@ -80,12 +79,14 @@ private struct AgentStatusFace: View {
                 Button { AgentControl.shared.stopSession() } label: {
                     Image(systemName: "stop.circle")
                         .font(.system(size: 13))
-                        .foregroundStyle(Palette.muted)
+                        .foregroundStyle(session.busy ? Palette.agentActivity : Palette.ink)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                         .background(ClickSpot { AgentControl.shared.stopButton = $0 })
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Stop \(session.client)")
+                .accessibilityValue(session.busy ? "Working" : "Idle")
                 .shortcutHelp("\(AgentWords.short(session)). Click to stop it.", "file.stopAgent")
             case .row: card
             case .door: pill
@@ -95,8 +96,9 @@ private struct AgentStatusFace: View {
 
     /// Working: the accent colour; quiet, muted.
     private var mark: some View {
-        Image(systemName: "cursorarrow.rays")
-            .foregroundStyle(session.busy ? Color.accentColor : Palette.muted)
+        Image(systemName: session.busy ? "cursorarrow.rays" : "cursorarrow")
+            .foregroundStyle(session.busy ? Palette.agentActivity : Palette.muted)
+            .accessibilityLabel(session.busy ? "Working" : "Idle")
     }
 
     private var stop: some View {
@@ -110,7 +112,7 @@ private struct AgentStatusFace: View {
     private var always: some View {
         Text("Always allowed")
             .font(.system(size: 10, weight: session.justAdmitted ? .medium : .regular))
-            .foregroundStyle(session.justAdmitted ? Palette.ink : Palette.muted.opacity(0.8))
+            .foregroundStyle(session.justAdmitted ? Palette.ink : Palette.muted)
             .lineLimit(1)
     }
 
@@ -135,11 +137,7 @@ private struct AgentStatusFace: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(hovering ? greys.hover : .clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
+                .fill(hovering ? Palette.hover : Palette.control)
         )
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .onHover { hovering = $0 }
@@ -153,7 +151,8 @@ private struct AgentStatusFace: View {
                 .font(.system(size: prefs.sideTitle))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : Palette.muted)
+                .foregroundStyle(Palette.ink)
+                .accessibilityValue(session.busy ? "Working" : "Idle")
             if session.auto { always }
         }
     }
@@ -165,7 +164,8 @@ private struct AgentStatusFace: View {
             Text(session.client)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
-                .foregroundStyle(hovering ? Palette.ink : Palette.ink.opacity(0.75))
+                .foregroundStyle(Palette.ink)
+                .accessibilityValue(session.busy ? "Working" : "Idle")
             if session.auto {
                 Text("·").font(.system(size: 11)).foregroundStyle(Palette.muted)
                 always
@@ -175,8 +175,7 @@ private struct AgentStatusFace: View {
         .padding(.leading, 8)
         .padding(.trailing, 2)
         .padding(.vertical, 2)
-        .background(Palette.ground.opacity(hovering ? 1 : 0.6), in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        .background(hovering ? Palette.hover : Palette.control, in: Capsule())
         .contentShape(Capsule())
         .fixedSize()
         .onHover { hovering = $0 }
@@ -196,7 +195,7 @@ struct AgentMark: View {
     var body: some View {
         if tab.agentWorking {
             Circle()
-                .fill(Color.accentColor)
+                .fill(Palette.agentActivity)
                 .frame(width: 6, height: 6)
                 .padding(1.5)
                 .background(Circle().fill(Palette.ground))
@@ -255,18 +254,20 @@ private struct AgentQuestion: View {
     @ObservedObject var session: AgentSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "cursorarrow.rays")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Palette.agentActivity)
+                    .frame(width: 34, height: 34)
+                    .background(Palette.control, in: Capsule())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
                     Text("“\(session.client)” wants to use Search")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Palette.ink)
                     Text(detail)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -279,7 +280,7 @@ private struct AgentQuestion: View {
                 .background(ClickSpot { AgentControl.shared.tabsBox = $0 })
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.ink)
-                .padding(.leading, 23)
+                .padding(.leading, 46)
             // Offered only for a program its signature names (AgentTrust);
             // otherwise, why not.
             if let why = session.noAlways {
@@ -287,7 +288,7 @@ private struct AgentQuestion: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 23)
+                    .padding(.leading, 46)
             } else {
                 Toggle("Always allow \(session.client)", isOn: Binding(
                     get: { session.wantsAlways },
@@ -296,24 +297,26 @@ private struct AgentQuestion: View {
                     .background(ClickSpot { AgentControl.shared.alwaysBox = $0 })
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.ink)
-                    .padding(.leading, 23)
+                    .padding(.leading, 46)
                     .help(alwaysHelp)
             }
             HStack(spacing: 12) {
                 Spacer(minLength: 8)
                 Button { AgentControl.shared.answer(allow: false, event: NSApp.currentEvent) } label: {
                     Text("Don't Allow")
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 32)
+                        .background(Palette.control, in: Capsule())
+                        .contentShape(Capsule())
                         .background(ClickSpot { AgentControl.shared.refuseButton = $0 })
                 }
                 Button { AgentControl.shared.answer(allow: true, event: NSApp.currentEvent) } label: {
                     Text("Allow")
                         .foregroundStyle(Palette.ground)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 32)
                         .background(Palette.ink, in: Capsule())
+                        .contentShape(Capsule())
                         .background(ClickSpot { AgentControl.shared.allowButton = $0 })
                 }
             }
@@ -322,10 +325,10 @@ private struct AgentQuestion: View {
             .buttonStyle(.plain)
         }
         .frame(maxWidth: 420, alignment: .leading)
-        .padding(16)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+        .padding(20)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay { LiveContrastEdge(radius: 20) }
+        .shadow(color: .black.opacity(0.14), radius: 16, y: 5)
         .padding(.horizontal, 16)
     }
 
