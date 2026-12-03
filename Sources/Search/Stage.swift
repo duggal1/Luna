@@ -326,6 +326,10 @@ final class StageView: NSView {
         return true
     }
 
+    func updateAgentCursorAppearance(style: AgentCursorStyle, glow: AgentCursorGlow) {
+        agentCursor?.configure(style: style, glow: glow)
+    }
+
     func clearAgentCursor() {
         agentCursor?.removeFromSuperview()
         agentCursor = nil

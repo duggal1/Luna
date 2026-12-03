@@ -333,6 +333,30 @@ final class Preferences: ObservableObject {
     static let agentsMark = SwitchMark(service: "com.officecommun.search.agents")
     /// Found on at launch without the mark, and put back to off.
     private(set) var agentsRefused = false
+    /// Presentation only. These choices cannot grant browser access.
+    @Published var agentCursorStyle: AgentCursorStyle {
+        didSet {
+            store.set(agentCursorStyle.rawValue, forKey: "agents.cursor.style")
+            refreshAgentCursor()
+        }
+    }
+    @Published var agentCursorGlow: AgentCursorGlow {
+        didSet {
+            store.set(agentCursorGlow.rawValue, forKey: "agents.cursor.glow")
+            refreshAgentCursor()
+        }
+    }
+    @Published var agentCursorVisible: Bool {
+        didSet {
+            store.set(agentCursorVisible, forKey: "agents.cursor.visible")
+            refreshAgentCursor()
+        }
+    }
+
+    private func refreshAgentCursor() {
+        AgentCursor.shared.updateAppearance(style: agentCursorStyle, glow: agentCursorGlow, visible: agentCursorVisible)
+    }
+
     /// Light, dark, or the Mac's own.
     @Published var look: Look {
         didSet {
@@ -1569,6 +1593,9 @@ final class Preferences: ObservableObject {
         let agentsAsked = store.bool(forKey: "agents")
         let agentsAllowed = agentsAsked && (Store.testing || Preferences.agentsMark.given)
         agents = agentsAllowed
+        agentCursorStyle = store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)) ?? .finrow
+        agentCursorGlow = store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)) ?? .soft
+        agentCursorVisible = store.object(forKey: "agents.cursor.visible") as? Bool ?? true
         if agentsAsked, !agentsAllowed {
             agentsRefused = true
             store.set(false, forKey: "agents")

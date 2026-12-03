@@ -4,6 +4,11 @@ on:
     paths:
       - 'Sources/Search/AgentCursor.swift'
       - 'Sources/Search/FinrowCursorPaths.swift'
+      - 'Sources/Search/CursorReferenceArt.swift'
+      - 'Sources/Search/AgentCursorAppearanceControls.swift'
+      - 'Sources/Search/Prefs.swift'
+      - 'Sources/Search/SettingsIndex.swift'
+      - 'Sources/Search/Settings.swift'
       - 'Sources/Search/PageHands.swift'
       - 'Sources/Search/AgentControl.swift'
       - 'Sources/Search/Stage.swift'
@@ -20,7 +25,7 @@ jobs:
       - name: Verify cursor geometry and render all modes
         run: |
           mkdir -p "$RUNNER_TEMP/luna-cursors"
-          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-cursors" swift test --filter AgentCursorTests
+          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-cursors" swift test --filter 'AgentCursorTests|SettingsIndexTests'
       - name: Upload cursor appearance evidence
         if: always()
         uses: actions/upload-artifact@v4

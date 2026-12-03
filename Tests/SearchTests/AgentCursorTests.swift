@@ -30,11 +30,37 @@ final class AgentCursorTests: XCTestCase {
         XCTAssertNil(overlay.hitTest(NSPoint(x: 50, y: 50)))
     }
 
-    func testAllFinrowModesRenderInBothAppearances() throws {
+    func testCursorPreferencesPersistAndInvalidValuesUseDefaults() {
+        let keys = ["agents.cursor.style", "agents.cursor.glow", "agents.cursor.visible"]
+        let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
+        defer { for (key, value) in saved { Store.settings.set(value, forKey: key) } }
+        keys.forEach(Store.settings.removeObject(forKey:))
+        let prefs = Preferences()
+        XCTAssertEqual(prefs.agentCursorStyle, .finrow)
+        XCTAssertEqual(prefs.agentCursorGlow, .soft)
+        XCTAssertTrue(prefs.agentCursorVisible)
+        XCTAssertTrue(keys.allSatisfy { Store.settings.object(forKey: $0) == nil })
+        prefs.agentCursorStyle = .chrome
+        prefs.agentCursorGlow = .bright
+        prefs.agentCursorVisible = false
+        let read = Preferences()
+        XCTAssertEqual(read.agentCursorStyle, .chrome)
+        XCTAssertEqual(read.agentCursorGlow, .bright)
+        XCTAssertFalse(read.agentCursorVisible)
+        Store.settings.set("unknown", forKey: keys[0])
+        Store.settings.set("unknown", forKey: keys[1])
+        XCTAssertEqual(Preferences().agentCursorStyle, .finrow)
+        XCTAssertEqual(Preferences().agentCursorGlow, .soft)
+        XCTAssertTrue(SettingsIndex.find("agent cursor").contains { $0.id == "agents.cursor" })
+    }
+
+    func testAllCursorModesRenderInBothAppearances() throws {
         _ = NSApplication.shared
         for dark in [false, true] {
+            for style in AgentCursorStyle.allCases {
             for mode in AgentPointerMode.allCases {
-                let glyph = AgentCursorGlyph(frame: NSRect(x: 0, y: 0, width: 64, height: 64))
+                let glyph = AgentCursorGlyph(frame: NSRect(x: 0, y: 0, width: AgentCursorGlyph.side, height: AgentCursorGlyph.side))
+                glyph.style = style
                 glyph.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 glyph.mode = mode
                 let bitmap = try XCTUnwrap(glyph.bitmapImageRepForCachingDisplay(in: glyph.bounds))
@@ -46,11 +72,12 @@ final class AgentCursorTests: XCTestCase {
                         if c.alphaComponent > 0.8 && c.blueComponent > c.redComponent + 0.25 && c.blueComponent > c.greenComponent + 0.1 { blue += 1 }
                     }
                 }
-                XCTAssertGreaterThan(blue, 30, "\(mode.rawValue) \(dark): rendered blue edge and globe")
+                XCTAssertGreaterThan(blue, 30, "\(style.rawValue) \(mode.rawValue) \(dark): rendered blue globe")
                 if let dir = ProcessInfo.processInfo.environment["SEARCH_RENDER_DIR"] {
                     try bitmap.representation(using: .png, properties: [:])?.write(to:
-                        URL(fileURLWithPath: dir).appendingPathComponent("\(mode.rawValue)-\(dark ? "dark" : "light").png"))
+                        URL(fileURLWithPath: dir).appendingPathComponent("\(style.rawValue)-\(mode.rawValue)-\(dark ? "dark" : "light").png"))
                 }
+            }
             }
         }
     }
