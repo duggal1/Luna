@@ -18,6 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh debug
+      - name: Verify native light and dark palette and agent chrome
+        run: |
+          mkdir -p "$RUNNER_TEMP/luna-appearance"
+          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-appearance" swift test --filter 'LunaPaletteTests|AgentCardTests'
+      - name: Save appearance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: luna-appearance
+          path: ${{ runner.temp }}/luna-appearance
+          if-no-files-found: warn
       - name: Drive the isolated WebKit dashboard with the bundled helper
         env:
           SEARCH_MCP: ${{ github.workspace }}/build/Search.app/Contents/Resources/agent/search-mcp

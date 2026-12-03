@@ -11,6 +11,8 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+- Refined the native browser's white and near-black appearance, with readable neutral text, blue agent activity, and borderless agent controls. Permission prompts retain explicit Allow, Don't Allow and Stop behavior.
+
 ### Held back
 
 Not in this version, kept on main for a later one:
