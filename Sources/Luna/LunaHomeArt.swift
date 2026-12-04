@@ -44,9 +44,9 @@ enum LunaHomeArt {
         guard let texture = renderer.device.makeTexture(descriptor: descriptor),
               let command = renderer.queue.makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder() else { return nil }
         var parameters = pigments.map { hex in
-            SIMD4<Float>(Float((hex >> 16) & 255) / 255, Float((hex >> 8) & 255) / 255, Float(hex & 255) / 255, 0)
+            SIMD4<Swift.Float>(Swift.Float((hex >> 16) & 255) / 255, Swift.Float((hex >> 8) & 255) / 255, Swift.Float(hex & 255) / 255, 0)
         }
-        parameters.append(SIMD4<Float>(style(theme), 0, 0, 0))
+        parameters.append(SIMD4<Swift.Float>(style(theme), 0, 0, 0))
         encoder.setComputePipelineState(renderer.pipeline)
         encoder.setTexture(texture, index: 0)
         parameters.withUnsafeBytes { buffer in
@@ -95,7 +95,7 @@ enum LunaHomeArt {
         }
     }
 
-    private static func style(_ theme: HomeTheme) -> Float {
+    private static func style(_ theme: HomeTheme) -> Swift.Float {
         switch theme {
         case .artSunrise, .artPurpleNight, .artMist: return 1
         case .artSunset, .artBlueNight: return 2
