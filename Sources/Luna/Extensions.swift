@@ -2698,10 +2698,10 @@ private struct ExtensionIcon: View {
             if !button.badge.isEmpty {
                 Text(button.badge)
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(Palette.ground)
+                    .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 3)
                     .frame(minWidth: 12, minHeight: 11)
-                    .background(Palette.ink, in: Capsule())
+                    .lunaSurface(Capsule(), Palette.nested, depth: .badge)
                     .fixedSize()
                     .offset(x: 5, y: 3)
             }
