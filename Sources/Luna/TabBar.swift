@@ -253,10 +253,7 @@ struct TabBar: View {
                             .padding(.horizontal, 7)
                             .padding(.vertical, 6)
                             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .background(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(plussed ? Palette.hover : .clear)
-                            )
+                            .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), plussed ? Palette.hover : .clear, depth: .recessed)
                     }
                     .buttonStyle(LunaPressStyle())
                     .shortcutHelp("New Tab", "file.newTab")
