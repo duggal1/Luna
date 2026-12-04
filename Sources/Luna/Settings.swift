@@ -46,7 +46,6 @@ struct SettingsPanel: View {
     /// column slides its live tab's (Side.swift), and never taken away. Made
     /// again under the row picked (matchedGeometryEffect), it was there at
     /// once while the last one slid down to meet it, and two showed.
-    @State private var whiteAt: Page?
     /// What is typed in Find a setting.
     @State private var query = ""
     @FocusState private var finding: Bool
@@ -210,69 +209,36 @@ struct SettingsPanel: View {
 
     private var pages: some View {
         let counts = Dictionary(grouping: hits, by: \.page).mapValues(\.count)
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Settings")
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.top, 12)
             FindField(text: $query, focus: $finding)
-                .padding(.bottom, 10)
-            ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
-                if index > 0 {
-                    Color.clear.frame(height: 2)
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                }
-                ForEach(block) { item in
-                    PageRow(page: item, on: !searching && (whiteAt ?? page) == item,
-                            under: !searching && (whiteAt ?? page) == item,
-                            count: searching ? counts[item] ?? 0 : nil,
-                            dot: item == .whatsNew && newsDot) {
-                        query = ""
-                        page = item
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
+                        if index > 0 { Color.clear.frame(height: 12) }
+                        ForEach(block) { item in
+                            PageRow(page: item, on: !searching && page == item,
+                                    count: searching ? counts[item] ?? 0 : nil,
+                                    dot: item == .whatsNew && newsDot) {
+                                query = ""
+                                withAnimation(Motion.quick) { page = item }
+                            }
+                        }
                     }
-                    .anchorPreference(key: RowSpots.self, value: .bounds) { [item: $0] }
                 }
-            }
-            Spacer(minLength: 0)
-        }
-        .backgroundPreferenceValue(RowSpots.self) { spots in
-            GeometryReader { geo in
-                if let spot = spots[whiteAt ?? page] {
-                    let frame = geo[spot]
-                    Capsule()
-                        .fill(Palette.nested.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
-                        .frame(width: frame.width, height: frame.height)
-                        .offset(x: frame.minX, y: frame.minY)
-                        // Searching, the counts say where to look: no white.
-                        .opacity(searching ? 0 : 1)
-                        .animation(Motion.quick, value: searching)
-                }
+                .padding(.bottom, 12)
             }
         }
-        .onAppear { whiteAt = page }
-        // The white sets off, and on the same glide the words it leaves
-        // dim as the ones it goes to light.
-        .onChange(of: page) { _, page in withAnimation(slide) { whiteAt = page } }
-        .padding(8)
+        .padding(10)
         .frame(width: SettingsPanel.rail, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.frame, in: Rectangle())
+        .lunaSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), Palette.card)
+        .padding(.vertical, 10)
     }
-
-    /// Where each section's row is, for the white to go to.
-    private struct RowSpots: PreferenceKey {
-        static let defaultValue: [Page: Anchor<CGRect>] = [:]
-        static func reduce(value: inout [Page: Anchor<CGRect>], nextValue: () -> [Page: Anchor<CGRect>]) {
-            value.merge(nextValue()) { $1 }
-        }
-    }
-
-    /// The white's move: the tab column's own glide (Motion.glide), so
-    /// the two read as one kind of thing. None with Reduce Motion, and a
-    /// plain ease in Low Power Mode.
-    private var slide: Animation? { Motion.glide }
 
     /// Find a setting: the wash, the glass, ⌘F beside it until something
     /// is typed. Escape empties it, and then lets go.
@@ -349,7 +315,7 @@ struct SettingsPanel: View {
             .padding(.horizontal, 9)
             .frame(height: 28)
             .lunaSurface(Capsule(), Palette.control, depth: .recessed)
-            .overlay { if focus.wrappedValue { Capsule().strokeBorder(Palette.ink.opacity(0.28), lineWidth: 2).allowsHitTesting(false) } }
+            .overlay { if focus.wrappedValue { Capsule().strokeBorder(LunaAccent.blue.opacity(0.65), lineWidth: 2).allowsHitTesting(false) } }
         }
     }
 
@@ -358,7 +324,6 @@ struct SettingsPanel: View {
         let on: Bool
         /// Where the white is, or is going: no grey of the pointer's there,
         /// drawn over it as it comes.
-        let under: Bool
         /// While searching: how many rows of this section match.
         let count: Int?
         /// What's New, until it's opened once after an update.
@@ -372,8 +337,14 @@ struct SettingsPanel: View {
                     LunaPixelIcon(name: page.icon)
                         .frame(height: 14)
                         .frame(width: 16)
-                    Text(page.title)
+                    Text(page == .whatsNew ? "Luna" : page.title)
                         .font(.system(size: 13, weight: on ? .medium : .regular))
+                    if page == .whatsNew {
+                        Text("Beta").font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .lunaSurface(Capsule(), LunaAccent.blue, depth: .badge)
+                    }
                     Spacer(minLength: 0)
                     if dot, count == nil {
                         Circle().fill(on ? Palette.ground : Palette.ink).frame(width: 6, height: 6)
@@ -389,19 +360,14 @@ struct SettingsPanel: View {
                     }
                 }
                 .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink : Palette.muted))
-                .opacity(count == 0 ? 0.4 : 1)
+                .opacity(count == 0 ? 0.6 : 1)
                 .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background {
-                    // The white is the rail's, laid under the rows (pages).
-                    if hovering && !on && !under {
-                        Capsule()
-                            .fill(Palette.hover)
-                    }
-                }
+                .frame(height: 34)
+                .lunaSurface(Capsule(), on ? Palette.nestedHover : (hovering ? Palette.hover : .clear), depth: .recessed)
                 .contentShape(Capsule())
             }
             .buttonStyle(LunaPressStyle())
+            .accessibilityLabel(page.title)
             .accessibilityAddTraits(on ? .isSelected : [])
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
@@ -418,7 +384,7 @@ struct SettingsPanel: View {
                         .frame(width: 16, height: 16)
                         .foregroundStyle(Palette.ink)
                 }
-                Text(searching ? "Settings matching “\(query.trimmingCharacters(in: .whitespaces))”" : page.title)
+                Text(searching ? "Search results" : page.title)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
@@ -665,7 +631,7 @@ struct SettingsPanel: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "clock.arrow.circlepath").font(.system(size: 10.5, weight: .medium))
-                        Text("General  ›  Your earlier choices".uppercased())
+                        Text("Earlier choices")
                             .font(.system(size: 10.5, weight: .semibold))
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
@@ -696,7 +662,7 @@ struct SettingsPanel: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: group.icon).font(.system(size: 10.5, weight: .medium))
-                        Text("\(group.page.title)  ›  \(group.title)".uppercased())
+                        Text("\(group.page.title) › \(group.title)")
                             .font(.system(size: 10.5, weight: .semibold))
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
@@ -714,7 +680,7 @@ struct SettingsPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle").font(.system(size: 10.5, weight: .medium))
-                    Text("Always on, nothing to set".uppercased())
+                    Text("Always on")
                         .font(.system(size: 10.5, weight: .semibold))
                         .tracking(0.4)
                 }
@@ -1852,7 +1818,7 @@ struct Segmented<Option: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.system(size: 12, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Palette.ink : Palette.muted)
+                        .foregroundStyle(chosen ? Color.white : Palette.muted)
                         .lineLimit(1)
                         .fixedSize(horizontal: !wide, vertical: false)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -1861,7 +1827,7 @@ struct Segmented<Option: Hashable>: View {
                         .background {
                             if chosen {
                                 Capsule()
-                                    .fill(Palette.nestedHover.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
+                                    .fill(LunaAccent.blue.shadow(.inner(color: .black.opacity(0.25), radius: 6, y: 2)))
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
@@ -1899,7 +1865,7 @@ private struct SettingControlLabel: EnvironmentKey {
     static let defaultValue = "Enabled"
 }
 
-private extension EnvironmentValues {
+extension EnvironmentValues {
     var settingControlLabel: String {
         get { self[SettingControlLabel.self] }
         set { self[SettingControlLabel.self] = newValue }
