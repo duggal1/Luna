@@ -793,6 +793,11 @@ struct SettingsPanel: View {
         // Always there now, with nothing to set: what the find field says.
         if item.kind == .note {
             Always()
+        } else if item.id == "look" {
+            VStack(alignment: .leading, spacing: 16) {
+                pageControl(item)
+                lines(of: item)
+            }
         } else if !SettingsIndex.lines(of: item.id).isEmpty {
             lines(of: item)
         } else {
@@ -934,6 +939,7 @@ struct SettingsPanel: View {
             Pictures(options: Look.allCases.map { look in
                 (look, look == .system ? "Auto" : look.title, AnyView(LookPicture(look: look)))
             }, selection: $prefs.look)
+        case "agents.cursor": AgentCursorAppearanceControls(prefs: prefs)
         case "pages.dusk": Switch(on: $prefs.darkensPages)
         case "inspector.chrome": Switch(on: $prefs.inspectorChrome)
         case "inspector.dark": Switch(on: $prefs.inspectorDark)
