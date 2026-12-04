@@ -16,7 +16,7 @@ struct SearchApp: App {
     @ObservedObject private var profiles = Profiles.shared
     /// Only for History's tabs on your other devices (Sync with iCloud).
     @ObservedObject private var icloud = ICloudSync.shared
-    /// Only for Help › Search for iPhone…, for now (IPhoneAsk.swift).
+    /// Only for Help › Luna for iPhone…, for now (IPhoneAsk.swift).
     @ObservedObject private var iphoneAsk = IPhoneAskWatch.shared
     /// Links from other apps, and the Dock icon.
     @NSApplicationDelegateAdaptor(Links.self) private var links
@@ -65,7 +65,7 @@ struct SearchApp: App {
         // shares, and a probe resized for a test once changed the size the
         // real window came back at. The other windows' frames are in
         // windows.json (see Windows.swift).
-        Window("Search", id: Browsers.sceneID) {
+        Window("Luna", id: Browsers.sceneID) {
             SceneRoot(slot: SceneSlot.shared)
                 .frame(minWidth: 640, minHeight: 420)
         }
@@ -513,11 +513,11 @@ struct SearchApp: App {
                 Button("Clear History") { browser.clearHistory() }
                     .shortcut("history.clear")
             }
-            // Search › About Search, our own window with a What's New button
+            // Search › About Luna, our own window with a What's New button
             // (About.swift); then Check for Updates…, as in any Mac app, and
             // What's New…, this version's card again (idea 968).
             CommandGroup(replacing: .appInfo) {
-                Button("About Search") { AboutWindow.show() }
+                Button("About Luna") { AboutWindow.show() }
                 UpdateMenuItem()
                 Button("What's New…") { WhatsNew.showAgain(in: browser) }
                     .disabled(WhatsNew.current == nil)
@@ -535,15 +535,15 @@ struct SearchApp: App {
     }
 }
 
-/// Quit Search, which can ask first (Settings › General), and Help. One
+/// Quit Luna, which can ask first (Settings › General), and Help. One
 /// value, because a scene's commands take at most ten.
 private struct QuitAndHelp: Commands {
-    /// Whether Help offers Search for iPhone… (IPhoneAsk.swift).
+    /// Whether Help offers Luna for iPhone… (IPhoneAsk.swift).
     let iphoneAsk: Bool
 
     var body: some Commands {
         CommandGroup(replacing: .appTermination) {
-            Button("Quit Search") {
+            Button("Quit Luna") {
                 if Links.shouldQuit() { NSApp.terminate(nil) }
             }
             .keyboardShortcut("q", modifiers: .command)
@@ -1141,7 +1141,7 @@ struct ContentView: View {
                 })
             } close: { browser.newsShowing = false }
         }
-        // Help › Search for iPhone… (see IPhoneAsk.swift).
+        // Help › Luna for iPhone… (see IPhoneAsk.swift).
         if browser.iphoneAsking {
             sheet {
                 IPhoneAskCard(close: { browser.iphoneAsking = false }, open: { url in

@@ -233,7 +233,7 @@ struct StopAgentMenuItem: View {
 enum AgentWords {
     @MainActor
     static func line(_ session: AgentSession) -> String {
-        session.busy ? "\(session.client) is using Search" : "\(session.client), idle"
+        session.busy ? "\(session.client) is using Luna" : "\(session.client), idle"
     }
 
     /// Said for a few seconds once let in without asking.
@@ -249,7 +249,7 @@ enum AgentWords {
     }
 }
 
-/// "Claude Code wants to use Search", Allow or Don't Allow.
+/// "Claude Code wants to use Luna", Allow or Don't Allow.
 private struct AgentQuestion: View {
     @ObservedObject var session: AgentSession
 
@@ -260,10 +260,9 @@ private struct AgentQuestion: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Palette.agentActivity)
                     .frame(width: 34, height: 34)
-                    .background(Palette.control, in: Capsule())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("“\(session.client)” wants to use Search")
+                    Text("“\(session.client)” wants to use Luna")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Palette.ink)
                     Text(detail)
@@ -306,16 +305,16 @@ private struct AgentQuestion: View {
                     Text("Don't Allow")
                         .padding(.horizontal, 14)
                         .frame(minHeight: 32)
-                        .background(Palette.control, in: Capsule())
+                        .lunaSurface(Capsule(), Palette.control, depth: .recessed)
                         .contentShape(Capsule())
                         .background(ClickSpot { AgentControl.shared.refuseButton = $0 })
                 }
                 Button { AgentControl.shared.answer(allow: true, event: NSApp.currentEvent) } label: {
                     Text("Allow")
-                        .foregroundStyle(Palette.ground)
+                        .foregroundStyle(Palette.actionInk)
                         .padding(.horizontal, 18)
                         .frame(minHeight: 32)
-                        .background(Palette.ink, in: Capsule())
+                        .lunaSurface(Capsule(), Palette.action, depth: .action)
                         .contentShape(Capsule())
                         .background(ClickSpot { AgentControl.shared.allowButton = $0 })
                 }
@@ -326,9 +325,8 @@ private struct AgentQuestion: View {
         }
         .frame(maxWidth: 420, alignment: .leading)
         .padding(20)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay { LiveContrastEdge(radius: 20) }
-        .shadow(color: .black.opacity(0.14), radius: 16, y: 5)
+        .lunaSurface(RoundedRectangle(cornerRadius: 28, style: .continuous), Palette.raised)
+        .overlay { LiveContrastEdge(radius: 28) }
         .padding(.horizontal, 16)
     }
 

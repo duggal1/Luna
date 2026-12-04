@@ -137,7 +137,7 @@ enum StickerPack: String, CaseIterable, Identifiable, Codable {
         case .weather: return "Weather"
         case .music: return "Music"
         case .wonders: return "Wonders"
-        case .search: return "Search"
+        case .search: return "Luna"
         }
     }
 }
