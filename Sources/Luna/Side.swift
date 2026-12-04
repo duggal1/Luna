@@ -2595,6 +2595,7 @@ private struct SideRow: View, Equatable {
                         .contentShape(Rectangle())
                         .onTapGesture {
                             guard hovering && closable else { return }
+                            LunaSounds.press()
                             if deletes { browser.deletePin(tab) } else { close() }
                         }
                 }
@@ -2668,7 +2669,7 @@ private struct SideRow: View, Equatable {
         if live {
             ZStack(alignment: .leading) {
                 // Under a pane of Liquid Glass, the glass is its ground.
-                Rectangle().fill(liquid ? Color.clear : greys.wash)
+                Color.clear
                     .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), liquid ? .clear : greys.wash)
                 if prefs.showsReading {
                     GeometryReader { geo in

@@ -17,7 +17,7 @@ The user's December 4 correction overrides the older generic dark nesting law: *
 - Adapt Lumen's FloatingGlass.swift: active, non-emphasized .popover material, native compositor, no screen capture. Use within-window blur for address overlay and floating sidebar; background window glass uses behind-window material. Respect Reduce Transparency and Reduce Motion.
 - Use diffuse inner shadows, clear selected states, hand cursor on interactive controls, 0.98 press scale, 90/160ms press/release, 120ms hover, no bounce.
 - Draw original grid glyphs for common navigation. Keep site logos and semantic accessibility labels. Expand the icon set without replacing unrelated functionality.
-- Bundled Sound-Library cues: click-soft-contact (Kenney CC0) and classic-hover. Persistent opt-in under Settings > General. No audio from programmatic changes, no loud autoplay.
+- Bundled Sound-Library cues: click-soft-contact (Kenney CC0) and classic-hover. Enabled for untouched settings; persistent mute under Settings > General. Existing explicit choices are preserved. No audio from programmatic changes, no loud autoplay.
 - Short onboarding: sync and data permissions remain explicit, no walls of prose; progressive disclosure for settings.
 - Command-B toggles full sidebar visibility; Command-Option-I opens built-in mobile viewport preview. Control-Tab walks tabs, Option-Tab switches recent tabs; Command-Shift-R reloads from origin, Command-D bookmarks, Command-Shift-B toggles bookmark bar.
 - Native WebKit viewport preview, not real iOS/Safari or Chrome/Blink engine verification. iPhone 13, 16, 16 Pro Max, SE.
