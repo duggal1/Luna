@@ -135,7 +135,7 @@ enum SettingsIndex {
     static let items: [SettingsItem] = ([
         // General
         .init(id: "general.sounds", group: "browser", icon: "speaker.wave.2",
-              title: "Interface sounds", detail: "Click and hover cues", words: ["sounds", "audio", "click", "hover"]),
+              title: "Interface sounds", detail: "Click and hover cues", keys: ["luna.interfaceSounds"], words: ["sounds", "audio", "click", "hover"]),
         .init(id: "general.default", group: "browser", icon: "link.badge.plus",
               title: "Open links from other apps", detail: "Make Luna the browser Mail, Slack and the rest send links to",
               words: ["default browser"]),

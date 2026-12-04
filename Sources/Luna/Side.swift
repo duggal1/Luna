@@ -2462,6 +2462,10 @@ private struct SideRow: View, Equatable {
 
     var body: some View {
         let _ = Bench.count("row")
+        rowInteractions
+    }
+
+    private var rowContents: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 if editing {
@@ -2565,7 +2569,10 @@ private struct SideRow: View, Equatable {
                 }
             }
         }
-        .overlay(alignment: .trailing) {
+    }
+
+    private var rowChrome: some View {
+        rowContents.overlay(alignment: .trailing) {
             if !editing {
                 ZStack {
                     if hovering && closable {
@@ -2588,6 +2595,7 @@ private struct SideRow: View, Equatable {
                         .contentShape(Rectangle())
                         .onTapGesture {
                             guard hovering && closable else { return }
+                            LunaSounds.press()
                             if deletes { browser.deletePin(tab) } else { close() }
                         }
                 }
@@ -2607,11 +2615,16 @@ private struct SideRow: View, Equatable {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    private var rowInteractions: some View {
+        rowChrome
         .modifier(Shake(travel: shake))
         .modifier(Give(pressed: pressed && prefs.tabsGive))
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .modifier(OneClick(double: false) {
             guard interactive, !selectedOnPress, TabClick.flags.intersection([.command, .shift, .option]).isEmpty else { return }
+            LunaSounds.press()
             browser.clearTabSelection()
             if live { browser.beginTabEdit(tab) } else { browser.select(tab) }
         })
@@ -2646,14 +2659,18 @@ private struct SideRow: View, Equatable {
         .transition(.scale(scale: 0.94, anchor: .leading).combined(with: .opacity))
     }
 
-    private func hover(_ over: Bool) { hovering = over }
+    private func hover(_ over: Bool) {
+        if over && !hovering && interactive && !editing { LunaSounds.hover() }
+        hovering = over
+    }
 
     @ViewBuilder
     private var ground: some View {
         if live {
             ZStack(alignment: .leading) {
                 // Under a pane of Liquid Glass, the glass is its ground.
-                Rectangle().fill(liquid ? Color.clear : greys.wash)
+                Color.clear
+                    .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), liquid ? .clear : greys.wash)
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)
@@ -2721,10 +2738,7 @@ struct Quiet: View {
             .padding(.leading, centred ? 0 : 10)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(hovering ? greys.hover : .clear)
-            )
+            .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), hovering ? greys.hover : .clear)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(LunaPressStyle())

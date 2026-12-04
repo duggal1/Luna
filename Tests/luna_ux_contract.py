@@ -1,0 +1,46 @@
+"""Fast asset and contract checks. No claim of rendering or audible UX."""
+from pathlib import Path
+import math
+import struct
+import wave
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class UXContract(unittest.TestCase):
+    def test_bundled_cues(self):
+        for name, expected in (("click-soft-contact", .044), ("classic-hover", .25)):
+            with self.subTest(name=name), wave.open(str(ROOT / "Assets" / "Sounds" / (name + ".wav")), "rb") as f:
+                self.assertEqual(f.getsampwidth(), 2)
+                self.assertEqual(f.getframerate(), 48000)
+                self.assertEqual(f.getnchannels(), 1)
+                self.assertAlmostEqual(f.getnframes() / f.getframerate(), expected, places=3)
+                samples = struct.unpack("<" + "h" * f.getnframes(), f.readframes(f.getnframes()))
+                peak = max(abs(x) for x in samples) / 32768
+                rms = math.sqrt(sum((x / 32768) ** 2 for x in samples) / len(samples))
+                self.assertGreater(peak, .05)
+                self.assertLess(peak, .9)
+                self.assertGreater(rms, .005)
+
+    def test_integration_contract(self):
+        src = ROOT / "Sources" / "Luna"
+        interaction = (src / "LunaInteraction.swift").read_text()
+        self.assertIn("volume: Swift.Float", interaction)
+        self.assertIn("player.prepareToPlay()", interaction)
+        self.assertIn("lunaSurfacePressed", interaction)
+        design = (src / "Design.swift").read_text()
+        self.assertIn("@Environment(\\.isEnabled)", design)
+        self.assertIn("@Environment(\\.lunaSurfacePressed)", design)
+        self.assertIn("radius: 12", design)
+        for name in ("Side.swift", "TabBar.swift"):
+            code = (src / name).read_text()
+            self.assertIn("LunaSounds.press()", code)
+            self.assertIn("LunaSounds.hover()", code)
+        self.assertIn("Resources/Sounds", (ROOT / "build.sh").read_text())
+        frame = (src / "LunaMobilePreview.swift").read_text()
+        self.assertNotIn(".strokeBorder(", frame)
+        self.assertNotIn(".shadow(", frame)
+        self.assertNotIn(".border(", frame)
+
+if __name__ == "__main__":
+    unittest.main()
