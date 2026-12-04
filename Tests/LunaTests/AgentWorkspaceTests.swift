@@ -1,0 +1,40 @@
+import AppKit
+import WebKit
+import XCTest
+@testable import Search
+
+@MainActor
+final class AgentWorkspaceTests: XCTestCase {
+    func testLeaseIsBoundToExactDocumentAndExpires() {
+        let view = NSObject()
+        let other = NSObject()
+        let id = UUID()
+        let lease = AgentTabLease(tabID: id, generation: 4, viewID: ObjectIdentifier(view), mode: .observe, expiresAt: 100)
+        XCTAssertTrue(lease.permits(tabID: id, generation: 4, viewID: ObjectIdentifier(view), now: 99, driving: false))
+        XCTAssertFalse(lease.permits(tabID: id, generation: 4, viewID: ObjectIdentifier(view), now: 99, driving: true))
+        XCTAssertFalse(lease.permits(tabID: UUID(), generation: 4, viewID: ObjectIdentifier(view), now: 99, driving: false))
+        XCTAssertFalse(lease.permits(tabID: id, generation: 5, viewID: ObjectIdentifier(view), now: 99, driving: false))
+        XCTAssertFalse(lease.permits(tabID: id, generation: 4, viewID: ObjectIdentifier(other), now: 99, driving: false))
+        XCTAssertFalse(lease.permits(tabID: id, generation: 4, viewID: ObjectIdentifier(view), now: 100, driving: false))
+        let control = AgentTabLease(tabID: id, generation: 4, viewID: ObjectIdentifier(view), mode: .control, expiresAt: 100)
+        XCTAssertTrue(control.permits(tabID: id, generation: 4, viewID: ObjectIdentifier(view), now: 99, driving: true))
+    }
+
+    func testWorkspaceStoresAreSeparateAndEphemeral() {
+        let a = AgentWorkspace(), b = AgentWorkspace()
+        defer { a.stop(); b.stop() }
+        XCTAssertFalse(a.store.isPersistent)
+        XCTAssertFalse(b.store.isPersistent)
+        XCTAssertFalse(a.store === b.store)
+        XCTAssertFalse(a.store === WKWebsiteDataStore.default())
+        XCTAssertTrue(a.tabs.isEmpty)
+        XCTAssertTrue(b.tabs.isEmpty)
+    }
+
+    func testStopPreventsFurtherOpening() {
+        let workspace = AgentWorkspace()
+        workspace.stop()
+        XCTAssertThrowsError(try workspace.open(URL(string: "https://example.invalid")!))
+        XCTAssertTrue(workspace.tabs.isEmpty)
+    }
+}

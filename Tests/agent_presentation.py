@@ -101,6 +101,10 @@ def main():
         after = state(client, page)
         assert before["appActive"] == after["appActive"], (before, after)
         assert human_tabs() == tabs
+        # No agent page in the human registry, including the bench-only rows.
+        assert not any(t.get('url', '').startswith(f'http://127.0.0.1:{server.server_port}/') for t in sv.cmd({'do': 'tabs'})['tabs'])
+        listed, error = client.tool('list_tabs')
+        assert not error and len(listed['tabs']) == 1 and listed['tabs'][0]['scope'] == 'background', listed
         with tempfile.TemporaryDirectory() as directory:
             first, second = Path(directory, "green.png"), Path(directory, "red.png")
             first.write_bytes(green)

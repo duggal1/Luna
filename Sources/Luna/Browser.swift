@@ -9685,7 +9685,6 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             prepare(tab)
             tabs.append(tab)
             if let url = action.request.url { tab.setAddressOptimistically(url) }
-            AgentControl.shared.adopted(tab, from: opener)
             return tab.web
         }
         // A new window a pin's page asked for on a click — a target="_blank"

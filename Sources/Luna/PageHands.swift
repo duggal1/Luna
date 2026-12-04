@@ -625,6 +625,15 @@ enum PageHands {
 final class PageRoom {
     static let shared = PageRoom()
     private(set) var window: NSWindow?
+    private var screenObserver: NSObjectProtocol?
+
+    func dispose() {
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        screenObserver = nil
+        window?.orderOut(nil)
+        window?.close()
+        window = nil
+    }
 
     /// The room, made the first time it is needed.
     func made() -> NSWindow {
@@ -651,10 +660,9 @@ final class PageRoom {
         // screen, and pulls them onto the one left: the room showed as a
         // grey rectangle on the desktop until Search quit (#1421). Put back
         // far off each time the screens change.
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { PageRoom.shared.putBack() }
-            // And once the window server has settled the new layout.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PageRoom.shared.putBack() }
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.putBack() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.putBack() }
         }
         return window
     }

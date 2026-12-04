@@ -862,7 +862,7 @@ TOOLS = [
                   "element": ELEMENT}),
     ),
     ("page_presentation", passing("presentation", ["page"]),
-     "Inspect an owned page's actual native window state. Offscreen is not display-server-free headless; the current browser supports one agent connection.",
+     "Inspect an owned page's actual native window state. Offscreen is not display-server-free headless; the current runtime supports one agent connection and an isolated background workspace.",
      page_arg()),
     ("list_tabs", passing("tabs", []), "Your tabs, and the person's (read-only) if they allowed it.",
      {"type": "object", "properties": {}}),

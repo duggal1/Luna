@@ -21,7 +21,7 @@ jobs:
       - name: Verify native light and dark palette and agent chrome
         run: |
           mkdir -p "$RUNNER_TEMP/luna-appearance"
-          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-appearance" swift test --filter 'LunaPaletteTests|AgentCardTests|LunaHeldTabKeysTests|ShortcutTests'
+          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-appearance" swift test --filter 'LunaPaletteTests|AgentCardTests|LunaHeldTabKeysTests|ShortcutTests|AgentWorkspaceTests|AgentControlTests'
       - name: Save appearance evidence
         if: always()
         uses: actions/upload-artifact@v4

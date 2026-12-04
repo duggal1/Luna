@@ -426,6 +426,11 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
 
     func didCommit() {
         documentGeneration &+= 1
+        if agent {
+            committed = built?.url
+            failure = nil
+            return
+        }
         built?.draftFrames.removeAll()
         popupGesture.clear()
         // A woken page has its sessionStorage and its place back; later
@@ -613,6 +618,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     }
 
     func adoptIcon() {
+        guard !agent else { return }
         // Set only when it is another picture: each setting draws this tab's
         // row again, and an icon arriving for a site sets it on every tab of
         // that site in every window.
@@ -1102,6 +1108,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     static let live = NSHashTable<Tab>.weakObjects()
 
     private func build() -> PageView {
+        if agent { return buildAgentPage() }
         // Here rather than in Web.configuration: a tab's configuration is
         // made with the tab, often long before its page, and a site or an
         // extension can hand over one of its own.
@@ -1285,6 +1292,37 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         return web
     }
 
+    /// A background agent gets only the rendering and navigation primitives.
+    /// No personal form/passkey/extension/notification bridge is installed.
+    private func buildAgentPage() -> PageView {
+        let web = PageView(frame: .zero, configuration: configuration)
+        web.navigationDelegate = delegate
+        web.uiDelegate = delegate
+        built = web
+        painted = true
+        watch = [
+            web.observe(\.title, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.title = self?.built?.title ?? "" }
+            },
+            web.observe(\.url, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, let url = self.built?.url, url.absoluteString != "about:blank" else { return }
+                    self.address = url
+                }
+            },
+            web.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.loading = self?.built?.isLoading ?? false }
+            },
+            web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.steps() }
+            },
+            web.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.steps() }
+            }
+        ]
+        return web
+    }
+
     /// Between two fifths and three times, which is as far as a page is worth
     /// pushing in either direction. A PDF goes as far as WebKit's own bar
     /// over it does, a fifth to six times: there the zoom is the PDF's scale,
@@ -1336,7 +1374,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// answer over, and nothing at all to a page that isn't to be darkened.
     func arm(hiding css: String, to url: URL? = nil) {
         veils = css
-        guard let controller = contentController else { return }
+        guard !agent, let controller = contentController else { return }
         var scripts: [WKUserScript] = []
         func add(_ source: String, _ time: WKUserScriptInjectionTime, mainFrameOnly: Bool, in world: WKContentWorld,
                  line: UInt = #line) {
@@ -1784,6 +1822,11 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         cover = nil
         adoptIcon()
         loadGeneration &+= 1
+        if agent {
+            web.open(url)
+            steps()
+            return
+        }
         // Not before Shield's list is ready, at launch (see Shield.whenReady).
         let token = loadGeneration
         Shield.shared.whenReady { [weak self] in
