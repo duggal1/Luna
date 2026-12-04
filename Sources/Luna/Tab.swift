@@ -2404,7 +2404,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         onField = nil
         onCredentials = nil
         // A peek or a small window put away: gone for the extensions too.
-        if #available(macOS 15.4, *) { Extensions.shared.closedAside(self) }
+        if !agent, #available(macOS 15.4, *) { Extensions.shared.closedAside(self) }
         discard()
         // The last private tab gone, in every window: what its pages wore
         // goes with it.
@@ -2545,6 +2545,16 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         stilled = false
         suspended = false
         guard let web = built else { return }
+        if agent {
+            built = nil
+            web.stopLoading()
+            web.setAllMediaPlaybackSuspended(true) {}
+            web.closeAllMediaPresentations {}
+            web.navigationDelegate = nil
+            web.uiDelegate = nil
+            web.removeFromSuperview()
+            return
+        }
         DevToolsPackages.unload(web)
         (delegate as? Browser)?.cancelDisplay(for: web)
         built = nil

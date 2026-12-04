@@ -835,6 +835,11 @@ final class Bench {
             // A hidden probe's window is laid out on demand: the question
             // drawn, so its controls are there to be clicked.
             case "draw": browser.window?.contentView?.layoutSubtreeIfNeeded()
+            case "personal-fixture":
+                guard let url = (request["url"] as? String).flatMap(AgentRules.address) else { answer(["error": "personal fixture needs an HTTP URL"]); return }
+                let tab = browser.open(url, foreground: true)
+                answer(describe(tab))
+                return
             case "click":
                 let which = request["on"] as? String ?? "allow"
                 let made = agents.madeClick(on: which, inside: request["outside"] as? Bool != true,
@@ -843,6 +848,8 @@ final class Bench {
                 switch which {
                 case "tabs": agents.toggleTabs(event: made)
                 case "always": agents.toggleAlways(event: made)
+                case "observe": agents.grantCurrentTab(control: false, event: made)
+                case "control": agents.grantCurrentTab(control: true, event: made)
                 default: agents.answer(allow: which == "allow", event: made)
                 }
             case "stop": agents.stopSession()

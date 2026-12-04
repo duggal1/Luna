@@ -115,7 +115,7 @@ private struct AgentStatusFace: View {
                     Button {
                         AgentControl.shared.grantCurrentTab(control: false, event: NSApp.currentEvent)
                     } label: {
-                        LunaPixelIcon(name: "eye").frame(width: 12, height: 12)
+                        Image(systemName: "eye").frame(width: 12, height: 12)
                             .frame(width: 26, height: 26)
                             .lunaSurface(Capsule(), Palette.control, depth: .recessed)
                             .background(ClickSpot { AgentControl.shared.observeButton = $0 })
@@ -126,7 +126,7 @@ private struct AgentStatusFace: View {
                     Button {
                         AgentControl.shared.grantCurrentTab(control: true, event: NSApp.currentEvent)
                     } label: {
-                        LunaPixelIcon(name: "cursorarrow").frame(width: 12, height: 12)
+                        Image(systemName: "cursorarrow").frame(width: 12, height: 12)
                             .frame(width: 26, height: 26)
                             .lunaSurface(Capsule(), Palette.control, depth: .recessed)
                             .background(ClickSpot { AgentControl.shared.takeoverButton = $0 })

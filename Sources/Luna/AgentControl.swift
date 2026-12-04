@@ -27,11 +27,10 @@ import WebKit
 // a question left unanswered, nobody asks again for a few seconds, so a
 // client can't bury you in questions.
 //
-// It works in tabs of its own: opened at the end of your row, never
-// selected for you, never in your session, never a script's (the bench's).
-// Your own tabs it can list and read only if you ticked "Let it see my open
-// tabs", and it never clicks, types or goes anywhere in them, and waits on
-// nothing in them but their address and title. Private tabs it never sees.
+// A connection owns an isolated offscreen workspace with its own data store.
+// Personal access requires a native grant to the active document: observe or
+// control, bounded by its exact WebView, document generation and expiry.
+// Private, internal and unrelated personal tabs are never visible to it.
 //
 // What it can do is the list of verbs below, each checked here, not in the
 // client: no script or CSS of its own runs in a page, only Search's
@@ -486,9 +485,9 @@ final class AgentSession: ObservableObject, Identifiable {
     fileprivate var documents: [String: UInt64] = [:]
 
     fileprivate func sharedTab(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Tab? {
-        guard let lease = personalAccess, let tab = browser?.active, !tab.shy, !tab.bench,
-              tab.isWeb, !tab.loading, let web = tab.built,
-              web.window === browser?.window,
+        guard let lease = personalAccess, let browser, let window = browser.window,
+              let tab = browser.active, !tab.shy, !tab.bench, tab.isWeb, !tab.loading,
+              let web = tab.built, web.window === window,
               lease.permits(tabID: tab.id, generation: tab.documentGeneration,
                             viewID: ObjectIdentifier(web), now: now, driving: false) else { return nil }
         return tab
@@ -950,8 +949,11 @@ final class AgentControl: ObservableObject {
     func grantCurrentTab(control: Bool, event: NSEvent?) {
         guard let session, live(session),
               AgentRules.isClick(event, on: control ? takeoverButton : observeButton,
-                                 in: session.browser?.window, after: session.askedUptime + 0.5),
-              !session.working, session.inbox.isEmpty else { return }
+                                 in: session.browser?.window, after: session.askedUptime + 0.5) else { return }
+        guard !session.working, session.inbox.isEmpty else {
+            session.browser?.announce("Wait for the current agent action to finish")
+            return
+        }
         if !grant(session, mode: control ? .control : .observe) {
             session.browser?.announce("Select a loaded, non-private web tab")
         }
@@ -959,9 +961,9 @@ final class AgentControl: ObservableObject {
 
     @discardableResult
     private func grant(_ session: AgentSession, mode: AgentTabLease.Mode) -> Bool {
-        guard session.personalAccess == nil, let browser = session.browser,
+        guard session.personalAccess == nil, let browser = session.browser, let window = browser.window,
               let tab = browser.active, !tab.shy, !tab.bench, tab.isWeb, !tab.loading,
-              let web = tab.built, web.window === browser.window,
+              let web = tab.built, web.window === window,
               let url = tab.committed, AgentRules.address(url.absoluteString) != nil else { return false }
         session.personalAccess = AgentTabLease(tabID: tab.id, generation: tab.documentGeneration,
                                                viewID: ObjectIdentifier(web), mode: mode,
@@ -977,6 +979,19 @@ final class AgentControl: ObservableObject {
             }
         }
         return true
+    }
+
+    /// Treat navigation, downloads and permission prompts from a leased
+    /// personal tab as agent actions too, even after a load has started.
+    func isControlling(_ tab: Tab?) -> Bool {
+        guard let tab, let session, session.consent.state == .allowed,
+              let lease = session.personalAccess else { return false }
+        return lease.mode == .control && lease.tabID == tab.id
+    }
+
+    func personalDocumentChanged(_ tab: Tab) {
+        guard let session, session.personalAccess?.tabID == tab.id else { return }
+        end(session, "personal document changed")
     }
 
     private func clicked(_ event: NSEvent?, on view: NSView?, _ session: AgentSession) -> Bool {
@@ -1016,6 +1031,8 @@ final class AgentControl: ObservableObject {
         case "allow": allowButton
         case "tabs": tabsBox
         case "always": alwaysBox
+        case "observe": observeButton
+        case "control": takeoverButton
         default: refuseButton
         }
         guard let session, let view, let window = view.window else { return nil }
@@ -1430,12 +1447,13 @@ final class AgentControl: ObservableObject {
             done(.failure(AgentRefusal(code: "asleep", message: "That tab is asleep, and isn't woken for an agent")))
             return
         }
+        let generation = tab.documentGeneration
         web.evaluateJavaScript(script, in: nil, in: Web.world) { [weak self] result in
             guard let self, live(session) else {
                 done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Search")))
                 return
             }
-            guard session.canRead(tab), tab.built === web else {
+            guard session.canRead(tab), tab.built === web, tab.documentGeneration == generation else {
                 done(.failure(AgentRefusal(code: "stale_page", message: "The tab was closed or replaced during evaluation")))
                 return
             }
@@ -1912,7 +1930,7 @@ final class AgentControl: ObservableObject {
         }
         let began = Date()
         func look() {
-            guard live(session) else { return }
+            guard live(session), session.canRead(tab) else { return }
             // On your tab nothing is asked of the page: its address and title
             // are Search's to know.
             let asked: (@escaping (Result<[String: Any], AgentRefusal>) -> Void) -> Void = condition.page.isEmpty
@@ -1953,6 +1971,7 @@ final class AgentControl: ObservableObject {
                 throw AgentRefusal(code: "invalid_region", message: "Expected [x, y, width, height] in viewport CSS pixels")
             }
         }
+        let generation = tab.documentGeneration
         let key = Self.key + "Hidden"
         // Put back whatever happens, alive or not: the page is yours too.
         func putBack() {
@@ -1970,6 +1989,10 @@ final class AgentControl: ObservableObject {
             guard self.live(session) else {
                 putBack()
                 return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+            }
+            guard session.canRead(tab), tab.built === captureView, tab.documentGeneration == generation else {
+                putBack()
+                return answer(AgentRefusal(code: "stale_page", message: "Document changed during capture").said)
             }
             let across = found["width"] as? Double ?? 0
             let high = found["height"] as? Double ?? 0
@@ -1993,6 +2016,9 @@ final class AgentControl: ObservableObject {
                 putBack()
                 guard self.live(session) else {
                     return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+                }
+                guard session.canRead(tab), tab.built === captureView, tab.documentGeneration == generation else {
+                    return answer(AgentRefusal(code: "stale_page", message: "Document changed during capture").said)
                 }
                 switch taken {
                 case .failure(let error):

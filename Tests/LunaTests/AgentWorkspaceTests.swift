@@ -31,6 +31,20 @@ final class AgentWorkspaceTests: XCTestCase {
         XCTAssertTrue(b.tabs.isEmpty)
     }
 
+    func testCookieStoresDoNotShareActualValues() async throws {
+        let a = AgentWorkspace(), b = AgentWorkspace()
+        defer { a.stop(); b.stop() }
+        let name = UUID().uuidString
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [
+            .name: name, .value: "workspace-a", .domain: "example.invalid", .path: "/"
+        ]))
+        await a.store.httpCookieStore.setCookie(cookie)
+        let fromA = await a.store.httpCookieStore.allCookies()
+        let fromB = await b.store.httpCookieStore.allCookies()
+        XCTAssertTrue(fromA.contains { $0.name == name && $0.value == "workspace-a" })
+        XCTAssertFalse(fromB.contains { $0.name == name })
+    }
+
     func testStopPreventsFurtherOpening() {
         let workspace = AgentWorkspace()
         workspace.stop()
