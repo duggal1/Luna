@@ -21,7 +21,7 @@ class Transport(unittest.TestCase):
     def test_discovery_agrees(self):
         catalog = json.loads(execute("luna", "tools").stdout)
         self.assertIn("read_table", [tool["name"] for tool in catalog])
-        for cmd in (("search-mcp",), ("luna", "mcp")):
+        for cmd in (("luna-mcp",), ("luna", "mcp")):
             msg = lambda i, method, **params: {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
             replies = execute(*cmd, lines=[msg(1, "initialize", protocolVersion="2025-11-25"),
                                           {"jsonrpc": "2.0", "method": "notifications/initialized"},

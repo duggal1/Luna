@@ -8,7 +8,7 @@ Search with another browser's command line (Codex CLI, loopback pages):
 
 Build first (`./build.sh`), then `python3 Tests/agent_tasks.py [-v] [--json FILE]`.
 A hidden probe Search in a world of its own (SEARCH_PROBE, as
-Tests/agent_control.py starts it), spoken to through ./search-mcp (or the one
+Tests/agent_control.py starts it), spoken to through ./luna-mcp (or the one
 SEARCH_MCP names, to measure an older one) as a coding agent would, on the
 pages of Tests/agent_pages.py. Each task is done every way the tools on hand
 allow: as Codex did with 1.0.22 (open_tab, read_page, a handle per step),
@@ -40,7 +40,7 @@ import split_view as sv  # noqa: E402
 
 sv.use("agent-tasks")
 ROOT = Path(__file__).resolve().parents[1]
-MCP = os.environ.get("SEARCH_MCP") or str(ROOT / "search-mcp")
+MCP = os.environ.get("SEARCH_MCP") or str(ROOT / "luna-mcp")
 AGENT_SOCK = f"{sv.SUPPORT}/Agent/agent.sock"
 BASE = agent_pages.serve()
 REPEAT = int(os.environ.get("REPEAT", "5"))

@@ -3,7 +3,7 @@
 
 Build first (`./build.sh`), then `python3 Tests/agent_lean.py [-v]`. As
 Tests/agent_control.py does: the build started hidden in a world of its own
-with "Let coding agents use Search" on, spoken to through ./search-mcp, the
+with "Let coding agents use Search" on, spoken to through ./luna-mcp, the
 question answered through the bench's `agents` verb.
 
 Checked: open_tab hands back the outline with handles that work; outline_page,
