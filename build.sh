@@ -217,6 +217,8 @@ cp luna luna-mcp "$AGENT/"
 cp luna_agent/*.py "$AGENT/luna_agent/"
 cp -R skill/luna-browser "$AGENT/skill/"
 cp Luna.sdef "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/Sounds"
+cp Assets/Sounds/*.wav "$APP/Contents/Resources/Sounds/"
 
 # Symbols stay out of the app. The linker leaves every function's name and a
 # map back to the source in the binary — 15,000 entries, more than half of

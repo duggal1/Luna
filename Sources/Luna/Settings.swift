@@ -11,6 +11,7 @@ import SwiftUI
 struct SettingsPanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @ObservedObject private var lunaSounds = LunaSounds.shared
     /// The section the tab's address names (search://settings/privacy),
     /// when Settings is a tab: asked for again, it moves there.
     var asked: String? = nil
@@ -368,8 +369,8 @@ struct SettingsPanel: View {
         var body: some View {
             Button(action: act) {
                 HStack(spacing: 9) {
-                    Image(systemName: page.icon)
-                        .font(.system(size: 12, weight: .medium))
+                    LunaPixelIcon(name: page.icon)
+                        .frame(height: 14)
                         .frame(width: 16)
                     Text(page.title)
                         .font(.system(size: 13, weight: on ? .medium : .regular))
@@ -844,6 +845,7 @@ struct SettingsPanel: View {
     @ViewBuilder
     private func generalControl(_ id: String) -> some View {
         switch id {
+        case "general.sounds": Switch(on: $lunaSounds.enabled)
         case "general.default":
             if isDefault {
                 Image(systemName: "checkmark")
@@ -1661,8 +1663,7 @@ struct SettingRow<Control: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
+                LunaPixelIcon(name: icon)
                     .foregroundStyle(Palette.muted)
                     .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 2) {

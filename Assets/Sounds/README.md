@@ -1,0 +1,1 @@
+Source: https://github.com/duggal1/Sound-Library — `public/sounds/classic-hover.wav` and `public/sounds/collection/click-soft-contact.wav`. Original library assets, bundled unchanged; playback volume is set locally. Interface sounds default off and are enabled in Settings → General.

@@ -94,6 +94,7 @@ struct KeyCombo: Codable, Hashable {
         case "return": equivalent = .return
         case "delete": equivalent = .delete
         case "space": equivalent = .space
+        case "tab": equivalent = .tab
         default:
             if isFunctionKey, let n = Int(key.dropFirst()), let scalar = UnicodeScalar(NSF1FunctionKey + n - 1) {
                 equivalent = KeyEquivalent(Character(scalar))
@@ -270,11 +271,16 @@ struct Command: Identifiable {
         Command("view.zoomIn", "Zoom In", .view, KeyCombo("+")) { $0.zoom(by: 1.1) },
         Command("view.zoomOut", "Zoom Out", .view, KeyCombo("-")) { $0.zoom(by: 1 / 1.1) },
         Command("view.actualSize", "Actual Size", .view, KeyCombo("0")) { $0.resetZoom() },
-        Command("view.inspector", "Web Inspector", .view, KeyCombo("i", option: true)) { $0.toggleInspector() },
+        Command("view.inspector", "Mobile Preview", .view, KeyCombo("i", option: true)) { browser in
+            if !DevToolsPackages.shared.take("device", in: browser) {
+                browser.announce("Install Developer Tools in Settings to preview mobile layouts")
+            }
+        },
+        Command("view.webInspector", "Web Inspector", .view, KeyCombo("i", shift: true, option: true)) { $0.toggleInspector() },
         Command("view.console", "JavaScript Console", .view, KeyCombo("j", option: true)) { $0.showConsole() },
         Command("view.inspect", "Inspect Element", .view, KeyCombo("c", option: true)) { $0.inspectElement() },
         // Not ⌃D, Cra's: in a page's text field that deletes forward.
-        Command("view.developerMode", "Developer Mode", .view, KeyCombo("i", shift: true, option: true)) {
+        Command("view.developerMode", "Developer Mode", .view, nil) {
             $0.toggleDeveloperMode()
         },
 
@@ -285,7 +291,7 @@ struct Command: Identifiable {
         // (Arc lets you move it). Held, its ⌃, ⌥ or ⌘ keeps the switcher up;
         // with ⇧ too it walks back. No menu line: the key is read before the
         // menus (see ContentView.take and ShortcutStore.recentSwitch).
-        Command(Command.recentTabs, "Switch to Recent Tab", .tabs, KeyCombo("tab", command: false, control: true)) {
+        Command(Command.recentTabs, "Switch to Recent Tab", .tabs, KeyCombo("tab", command: false, option: true)) {
             $0.switchTabs(backwards: false)
         },
         Command("tabs.previous", "Previous Tab", .tabs, KeyCombo("tab", command: false, shift: true, control: true)) { $0.step(-1) },
