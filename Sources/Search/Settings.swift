@@ -291,6 +291,9 @@ struct SettingsPanel: View {
         var body: some View {
             field
                 .onAppear { typed = text }
+                .onChange(of: focus.wrappedValue) { _, focused in
+                    if focused { InteractionAudio.shared.controls(.focus) }
+                }
                 // Gone before the keys paused (another tab gone to): what
                 // was typed is still what Settings keeps (#1655).
                 .onDisappear { if typed != text { pending?.cancel(); text = typed } }
@@ -2000,6 +2003,7 @@ private extension EnvironmentValues {
 
 struct Switch: View {
     @Binding var on: Bool
+    var title: String? = nil
     @Environment(\.settingControlLabel) private var label
 
     var body: some View {
@@ -2019,7 +2023,7 @@ struct Switch: View {
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {
-            Toggle(label, isOn: $on)
+            Toggle(title ?? label, isOn: $on)
                 .toggleStyle(.switch)
         }
         .animation(Motion.settle, value: on)

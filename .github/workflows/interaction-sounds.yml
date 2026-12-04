@@ -8,6 +8,8 @@ on:
       - 'Sources/Search/Prefs.swift'
       - 'Sources/Search/Settings*.swift'
       - 'Sources/Search/Stage.swift'
+      - 'Sources/Search/Side.swift'
+      - 'Sources/Search/AgentCursorAppearanceControls.swift'
       - 'Sources/Search/AgentControl.swift'
       - 'Tests/SearchTests/InteractionSoundTests.swift'
       - '.github/workflows/interaction-sounds.yml'

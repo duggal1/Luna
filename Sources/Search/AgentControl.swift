@@ -1800,9 +1800,10 @@ final class AgentControl: ObservableObject {
                 let web = tab.web
                 if web.window === PageRoom.shared.window { web.window?.makeFirstResponder(web) }
                 guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
-                if session.own.contains(tab.id) { InteractionAudio.shared.agent(.focus, on: web) }
                 let keys = PageHands.type(text, into: web)
-                if !keys.isEmpty, session.own.contains(tab.id) { InteractionAudio.shared.agent(.typing, on: web) }
+                if session.own.contains(tab.id) {
+                    InteractionAudio.shared.agent(keys.isEmpty ? .focus : .typing, on: web)
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     touch("verify", focused["want"] as? String) { finish($0) }
                 }

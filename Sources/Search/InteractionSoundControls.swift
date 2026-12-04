@@ -20,18 +20,18 @@ struct InteractionSoundControls: View {
             HStack {
                 Text("Play interaction sounds").font(.system(size: 13))
                 Spacer()
-                Switch(on: bind(\.enabled)).accessibilityLabel("Play interaction sounds")
+                Switch(on: bind(\.enabled), title: "Play interaction sounds")
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Browser controls")
                     Spacer()
-                    Switch(on: bind(\.controls)).accessibilityLabel("Browser control sounds")
+                    Switch(on: bind(\.controls), title: "Browser control sounds")
                 }
                 HStack {
                     Text("Agent actions")
                     Spacer()
-                    Switch(on: bind(\.agent)).accessibilityLabel("Agent action sounds")
+                    Switch(on: bind(\.agent), title: "Agent action sounds")
                 }
             }
             .font(.system(size: 12))

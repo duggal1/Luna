@@ -105,7 +105,7 @@ final class InteractionAudio {
         DispatchQueue.main.async { [weak self, weak web] in
             guard let self, let web, self.generation == ticket,
                   let stage = web.superview as? StageView else { return }
-            self.emit(cue, scope: .agent, visible: stage.showsAgentPage(web))
+            self.emit(cue, scope: .agent, visible: stage.showsAgentPage(web) && web.window?.occlusionState.contains(.visible) == true)
         }
     }
 
