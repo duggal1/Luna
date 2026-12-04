@@ -317,9 +317,7 @@ struct PeekBadge: View {
     var body: some View {
         Mark(icon: page.icon, letter: page.monogram, size: size * 0.7)
             .frame(width: size, height: size)
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5)
+            .lunaSurface(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous), Palette.nested, depth: .badge)
             .allowsHitTesting(false)
             .transition(.scale(scale: 0.6).combined(with: .opacity))
     }

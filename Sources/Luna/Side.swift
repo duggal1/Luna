@@ -2808,7 +2808,7 @@ struct Speaker: View {
                 .font(.system(size: 8))
                 .foregroundStyle(Palette.muted)
                 .frame(width: 15, height: 15)
-                .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
+                .lunaSurface(Circle(), hovering ? Palette.hover : .clear, depth: .recessed)
                 .contentShape(Circle())
         }
         .buttonStyle(LunaPressStyle())
@@ -2854,10 +2854,7 @@ struct Door: View {
                 .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                 .offset(x: nudge)
                 .frame(width: 26, height: 26)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(on ? greys.wash : (hovering ? greys.hover : .clear))
-                )
+                .lunaSurface(RoundedRectangle(cornerRadius: 8, style: .continuous), on ? greys.wash : (hovering ? greys.hover : .clear), depth: .recessed)
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(LunaPressStyle())

@@ -293,15 +293,11 @@ struct ProfileBadge: View {
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(hovering ? Palette.ink : Palette.muted)
                 .frame(width: 17, height: 17)
-                .background(Circle().strokeBorder(hovering ? Palette.ink.opacity(0.5) : Palette.muted.opacity(0.6), lineWidth: 1.2))
+                .lunaSurface(Circle(), hovering ? Palette.nestedHover : Palette.nested, depth: .badge)
                 .frame(width: Self.width, height: Self.width)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(hovering ? Palette.hover : .clear)
-                )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .help("Profile: \(name)")
         .accessibilityLabel("Profile \(name)")

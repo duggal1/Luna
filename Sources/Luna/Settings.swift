@@ -385,7 +385,7 @@ struct SettingsPanel: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 6)
                             .frame(height: 17)
-                            .background(Palette.ground, in: Capsule())
+                            .lunaSurface(Capsule(), Palette.control, depth: .badge)
                     }
                 }
                 .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink : Palette.muted))
@@ -2060,7 +2060,7 @@ struct Steps: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(to == nil ? Palette.faint : Palette.ink)
                     .frame(width: 20, height: 20)
-                    .background(hovering && to != nil ? Palette.hover : .clear, in: Circle())
+                    .lunaSurface(Circle(), hovering && to != nil ? Palette.hover : .clear, depth: .recessed)
                     .contentShape(Circle())
             }
             .buttonStyle(LunaPressStyle())
