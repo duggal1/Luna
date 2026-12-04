@@ -208,7 +208,7 @@ enum SettingsIndex {
               title: "Agent cursor", detail: "Choose the pointer you see when an agent uses its browser tab",
               keys: ["agents.cursor.style", "agents.cursor.glow", "agents.cursor.visible"],
               words: ["cursor", "pointer", "glow", "computer use", "agent appearance", "cursor style"],
-              kind: .wide),
+              kind: .wide, within: "look"),
         .init(id: "pages.dusk", group: "theme", icon: "moon",
               title: "Darken pages that stay light", detail: "Pages with no dark look of their own are darkened too",
               more: "Sites with a dark look of their own already follow it. ⇧⌘D for the site you're on, ⌥⇧⌘D to pause everywhere.",

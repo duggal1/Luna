@@ -793,6 +793,11 @@ struct SettingsPanel: View {
         // Always there now, with nothing to set: what the find field says.
         if item.kind == .note {
             Always()
+        } else if item.id == "look" {
+            VStack(alignment: .leading, spacing: 16) {
+                pageControl(item)
+                lines(of: item)
+            }
         } else if !SettingsIndex.lines(of: item.id).isEmpty {
             lines(of: item)
         } else {
