@@ -2,17 +2,17 @@ name: Agent cursor
 on:
   pull_request:
     paths:
-      - 'Sources/Search/AgentCursor.swift'
-      - 'Sources/Search/FinrowCursorPaths.swift'
-      - 'Sources/Search/CursorReferenceArt.swift'
-      - 'Sources/Search/AgentCursorAppearanceControls.swift'
-      - 'Sources/Search/Prefs.swift'
-      - 'Sources/Search/SettingsIndex.swift'
-      - 'Sources/Search/Settings.swift'
-      - 'Sources/Search/PageHands.swift'
-      - 'Sources/Search/AgentControl.swift'
-      - 'Sources/Search/Stage.swift'
-      - 'Tests/SearchTests/AgentCursorTests.swift'
+      - 'Sources/Luna/AgentCursor.swift'
+      - 'Sources/Luna/FinrowCursorPaths.swift'
+      - 'Sources/Luna/CursorReferenceArt.swift'
+      - 'Sources/Luna/AgentCursorAppearanceControls.swift'
+      - 'Sources/Luna/Prefs.swift'
+      - 'Sources/Luna/SettingsIndex.swift'
+      - 'Sources/Luna/Settings.swift'
+      - 'Sources/Luna/PageHands.swift'
+      - 'Sources/Luna/AgentControl.swift'
+      - 'Sources/Luna/Stage.swift'
+      - 'Tests/LunaTests/AgentCursorTests.swift'
       - '.github/workflows/agent-cursor.yml'
 permissions:
   contents: read

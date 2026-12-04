@@ -11,7 +11,7 @@ root, `display: none`, loaded, then shown. It holds a 100-pixel box and says
 how wide it measures it: 100 at the page's zoom, and 100/zoom when WebKit
 left the zoom off (90.9 at 110%, 111.1 at 90%). The page script's own
 cases, a frame's own style sheets among them, are
-Tests/SearchTests/FrameZoomTests.swift's.
+Tests/LunaTests/FrameZoomTests.swift's.
 """
 import json
 import subprocess

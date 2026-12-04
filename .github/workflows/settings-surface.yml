@@ -2,8 +2,8 @@ name: Settings surface
 on:
   pull_request:
     paths:
-      - 'Sources/Search/Settings.swift'
-      - 'Sources/Search/Design.swift'
+      - 'Sources/Luna/Settings.swift'
+      - 'Sources/Luna/Design.swift'
       - 'Tests/settings_layout.py'
       - '.github/workflows/settings-surface.yml'
 permissions:

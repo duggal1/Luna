@@ -13,7 +13,7 @@ import Security
 // question and answer is AES-GCM under the first 16 bytes of the shared key.
 // The details — which numbers are padded, which way round the IV goes —
 // follow Apple's own extension, and the tests hold them to vectors made by
-// it (Tests/SearchTests/ApplePasswordsTests.swift).
+// it (Tests/LunaTests/ApplePasswordsTests.swift).
 
 // MARK: - numbers
 

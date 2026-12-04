@@ -9,7 +9,7 @@ driven through ./bench's socket, everything removed afterwards.
 CloudKit is never reached from here: a test run can't turn iCloud sync on
 (ICloudSync.available is false in every SEARCH_PROBE run), and this checks
 that it can't. The rules themselves (merge, latest wins, no echo, what
-never goes up) are Tests/SearchTests/ICloudSyncTests.swift, against a
+never goes up) are Tests/LunaTests/ICloudSyncTests.swift, against a
 stand-in engine.
 """
 import subprocess
