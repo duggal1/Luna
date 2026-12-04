@@ -2656,7 +2656,7 @@ private struct SideRow: View, Equatable {
             shake = 0
             withAnimation(.easeOut(duration: 0.5)) { shake = 1 }
         }
-        .transition(.scale(scale: 0.94, anchor: .leading).combined(with: .opacity))
+        .transition(Motion.tabTransition)
     }
 
     private func hover(_ over: Bool) {

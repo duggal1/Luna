@@ -550,6 +550,26 @@ enum Motion {
     /// under the pointer, about 3 points on a pill and 7 on a column row.
     static let give: CGFloat = 0.98
 
+    // Tabs enter from their own anchor and leave without spatial motion.
+    // Short enough to settle before the next held-key insertion.
+    static var tabEnter: Animation? {
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: light ? 0.10 : 0.18)
+    }
+    static var tabExit: Animation? {
+        reduced ? nil : .timingCurve(0.7, 0, 0.84, 0, duration: 0.10)
+    }
+    static var tabTransition: AnyTransition {
+        guard !reduced else { return .identity }
+        return .asymmetric(insertion: .scale(scale: 0.98, anchor: .leading).combined(with: .opacity).animation(tabEnter),
+                           removal: .opacity.animation(tabExit))
+    }
+    static var tabPress: Animation? {
+        reduced ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.09)
+    }
+    static var tabRelease: Animation? {
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.16)
+    }
+
     /// The folded column or strip coming out over the page, and going back.
     /// On glide it was slow both ways, next to Arc and Dia timed frame by
     /// frame on the same Mac: each slides its sidebar 90% of the way out in
