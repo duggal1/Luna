@@ -28,7 +28,7 @@ import WebKit
 
 extension Browser {
     /// Whether this window is glass right now.
-    var glassy: Bool { prefs.glass && !fullScreen }
+    var glassy: Bool { prefs.glass && !fullScreen && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
 
     /// Whether the column lies on the glass, and so leaves out a ground of
     /// its own: not while it is folded, when it is out over the page

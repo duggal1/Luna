@@ -1,0 +1,27 @@
+# Luna — authoritative surface system (2026-12-04)
+
+The user's December 4 correction overrides the older generic dark nesting law: **each nested dark surface gets lighter, never darker**. This is the canonical Luna-specific rule, not a theme preference to reverse later.
+
+| Dark level | Hex | Role |
+|---|---|---|
+| Black | #000000 | canvas |
+| Neutral 950 | #0A0A0A | card, button on canvas |
+| Neutral 925 | #101010 | canvas button hover, control in card |
+| Neutral 915 | #131313 | opened popover/dropdown |
+| Neutral 910 | #141414 | nested button hover / selection |
+| Neutral 900 | #171717 | absolute nominal floating surface ceiling |
+
+915 is a custom interpolation; the ambiguous requested nested hover notation is interpreted as 910. Inner shadows add diffuse depth; no crisp lines, outer shadows or bright inverted selection. Text is exempt from the surface ceiling. Blur is a translucent effect, so composited colors depend on the backdrop. In light mode retain the cool off-white canvas and light surface palette. Preserve user accessibility and permission explanations.
+
+## Native interaction
+- Adapt Lumen's FloatingGlass.swift: active, non-emphasized .popover material, native compositor, no screen capture. Use within-window blur for address overlay and floating sidebar; background window glass uses behind-window material. Respect Reduce Transparency and Reduce Motion.
+- Use diffuse inner shadows, clear selected states, hand cursor on interactive controls, 0.98 press scale, 90/160ms press/release, 120ms hover, no bounce.
+- Draw original grid glyphs for common navigation. Keep site logos and semantic accessibility labels. Expand the icon set without replacing unrelated functionality.
+- Bundled Sound-Library cues: click-soft-contact (Kenney CC0) and classic-hover. Persistent opt-in under Settings > General. No audio from programmatic changes, no loud autoplay.
+- Short onboarding: sync and data permissions remain explicit, no walls of prose; progressive disclosure for settings.
+- Command-B toggles full sidebar visibility; Command-Option-I opens built-in mobile viewport preview. Control-Tab walks tabs, Option-Tab switches recent tabs; Command-Shift-R reloads from origin, Command-D bookmarks, Command-Shift-B toggles bookmark bar.
+- Native WebKit viewport preview, not real iOS/Safari or Chrome/Blink engine verification. iPhone 13, 16, 16 Pro Max, SE.
+- Root tab/column context menus use a Luna-owned frosted panel. Preserve actions, keyboard and accessibility; nested native submenus and other legacy menus remain migration work.
+
+## Release gates
+Capture native screenshots for both themes, all onboarding pages, populated and blank tabs, folded sidebar, active webpage/address overlay, settings, dropdowns, right-click actions and mobile viewport. Check actual viewport in JS; test shortcut focus while editing and browsing; verify clicks, hover, sound mute persistence, menu dismissal, 60 FPS on target hardware and reduced transparency/motion. Source edits alone are not evidence of passing these gates.

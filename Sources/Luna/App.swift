@@ -198,7 +198,7 @@ struct SearchApp: App {
                 .shortcut("view.sidebar")
                 // Folded away, not moved (see Fold.swift) — the column, or the
                 // strip across the top.
-                Button(browser.foldTitle) { browser.toggleFold(forceVisibility: true) }
+                Button(browser.prefs.sidebar ? (browser.folded ? "Show Sidebar" : "Hide Sidebar") : (browser.folded ? "Show Tab Bar" : "Hide Tab Bar")) { browser.toggleFold(forceVisibility: true) }
                     .shortcut("view.fold")
                 Picker("Tabs Wear", selection: Binding(
                     get: { browser.prefs.glyph },
@@ -1715,6 +1715,10 @@ struct ContentView: View {
             }
             if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.fold") {
                 browser.toggleFold(forceVisibility: true); return nil
+            }
+            if let combo = KeyCombo(event: event) {
+                if combo == ShortcutStore.shared.key(for: "tabs.next") { browser.step(1); return nil }
+                if combo == ShortcutStore.shared.key(for: "tabs.previous") { browser.step(-1); return nil }
             }
             if DevToolsPackages.keyDown(event, in: browser) { return nil }
             // Escape on a page filling the screen is WebKit's, which leaves

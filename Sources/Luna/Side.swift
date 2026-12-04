@@ -2279,7 +2279,7 @@ private struct PinSquare: View, Equatable {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .fill(Palette.nestedHover.opacity(0.40))
                     .allowsHitTesting(false)
             }
         }
@@ -2325,6 +2325,8 @@ private struct PinSquare: View, Equatable {
             if !inMap { PinPreview.hover(on, tab: tab, in: browser) }
         }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
+        .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) } }
+        .lunaPointer()
         // Another space's page draws its squares too: only this space's say
         // where they are.
         .modifier(SiteCardPanel.Square(id: tab.id, on: !inMap && browser.tabs.contains { $0 === tab }))
@@ -2601,7 +2603,7 @@ private struct SideRow: View, Equatable {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .fill(Palette.nestedHover.opacity(0.40))
                     .allowsHitTesting(false)
             }
         }
@@ -2626,6 +2628,8 @@ private struct SideRow: View, Equatable {
             Bench.rowAppeared(now, hover: hover)
         }
         .contextMenu { if interactive { TabMenu(browser: browser, tab: tab, close: close) } }
+        .overlay { if interactive { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close) } } }
+        .lunaPointer()
         .background {
             if interactive && prefs.splitView {
                 SplitDropZone(browser: browser, tab: tab, kind: .strip)
@@ -2669,10 +2673,10 @@ private struct SideRow: View, Equatable {
             .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: tab.id))
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.wash)
+                .fill(greys.wash.shadow(.inner(color: .black.opacity(0.20), radius: 5, y: 2)))
         } else if hovering {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.hover)
+                .fill(greys.hover.shadow(.inner(color: .black.opacity(0.15), radius: 5, y: 2)))
         }
     }
 
@@ -2850,7 +2854,7 @@ struct Door: View {
                 // Opened under the pointer while the button is still down,
                 // so dragging onto a row and letting go picks it, as in
                 // Safari. popUp returns once the menu has closed.
-                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+                LunaContextPanel.shared.show(menu: menu, at: NSEvent.mouseLocation)
                 // The press ended inside the menu, so no click may reach the
                 // button after all; don't let this one swallow the next.
                 DispatchQueue.main.async { opened = false }
@@ -2887,7 +2891,7 @@ private struct RightClick: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) {
             guard let menu = pages?() else { return }
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            LunaContextPanel.shared.show(menu: menu, at: NSEvent.mouseLocation)
         }
 
         /// The same menu, for the bench (`columnmenu`).

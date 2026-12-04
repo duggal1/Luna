@@ -101,6 +101,7 @@ final class LunaSounds: ObservableObject {
     }
 }
 
+@MainActor
 struct LunaPressStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -138,7 +139,7 @@ struct LunaPixelIcon: View {
 
     var body: some View {
         if let pattern {
-            LunaBitmapShape(rows: pattern).fill(.foreground, style: FillStyle(antialiased: false))
+            LunaBitmapShape(rows: pattern).fill(ForegroundStyle(), style: FillStyle(antialiased: false))
         } else {
             Image(systemName: name).font(.system(size: 12, weight: .medium))
         }

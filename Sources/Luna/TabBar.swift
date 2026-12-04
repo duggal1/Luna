@@ -258,7 +258,7 @@ struct TabBar: View {
                                     .fill(plussed ? Palette.hover : .clear)
                             )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LunaPressStyle())
                     .shortcutHelp("New Tab", "file.newTab")
                     .onHover { plussed = $0 }
                     .opacity(nearby ? 1 : 0)
@@ -1065,7 +1065,7 @@ private struct TabPill: View, Equatable {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .fill(Palette.nestedHover.opacity(0.40))
                     .allowsHitTesting(false)
             }
         }
@@ -1101,6 +1101,8 @@ private struct TabPill: View, Equatable {
         .overlay { MiddleClick(act: close) }
         .onHover { hovering = $0 }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: close) }
+        .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close) } }
+        .lunaPointer()
         .help(pinned || compact ? tab.label : "")
         .animation(nil, value: hovering)
         .animation(Motion.glide, value: editing)
@@ -1276,12 +1278,12 @@ private struct TabPill: View, Equatable {
             .modifier(LiveMatch(id: "live", in: pill, tab: pinned ? nil : tab.id))
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.wash)
+                .fill(greys.wash.shadow(.inner(color: .black.opacity(0.20), radius: 5, y: 2)))
         } else if hovering {
             // A square rests on the tile grey, which the plain hover is no
             // darker than: it takes the step above it (Greys.tileHover).
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(pinned ? greys.tileHover : greys.hover)
+                .fill((pinned ? greys.tileHover : greys.hover).shadow(.inner(color: .black.opacity(0.15), radius: 5, y: 2)))
         } else if pinned || compact || rowCarrying {
             // A letter with nothing behind it reads as debris. A pinned tab
             // keeps a faint ground of its own so the block of them reads as
