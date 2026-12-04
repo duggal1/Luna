@@ -23,6 +23,11 @@ The user's December 4 correction overrides the older generic dark nesting law: *
 - Native WebKit viewport preview, not real iOS/Safari or Chrome/Blink engine verification. iPhone 13, 16, 16 Pro Max, SE.
 - Root tab/column context menus use a Luna-owned frosted panel. Preserve actions, keyboard and accessibility; nested native submenus and other legacy menus remain migration work.
 
+## Compact surface lighting
+- Filled buttons and badges use the same native LunaSurface renderer as panels. Compact badges have two 4-point diffuse insets; secondary controls use recessed lighting and primary actions have distinct raised light. No exterior shadow, ring or crisp stroke on badges.
+- Bare toolbar icons remain bare at rest; hover/selected fills receive inner lighting. Disabled buttons retain the existing 40% opacity and no inset. Keep badge counts, hit testing, accessibility labels and the existing Luna-specific palette.
+- Validate visible depth at 1x and 2x in both themes, including compact badges, hover, press, disabled and selected states. Source checks are not proof of rendered depth.
+
 ## Release gates
 Capture native screenshots for both themes, all onboarding pages, populated and blank tabs, folded sidebar, active webpage/address overlay, settings, dropdowns, right-click actions and mobile viewport. Check actual viewport in JS; test shortcut focus while editing and browsing; verify clicks, hover, sound mute persistence, menu dismissal, 60 FPS on target hardware and reduced transparency/motion. Source edits alone are not evidence of passing these gates.
 
