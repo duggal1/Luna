@@ -93,7 +93,7 @@ struct Omnibox: View {
                     // Or out of sight, for whoever asked (Settings › Hide
                     // the page behind the field).
                     Rectangle()
-                        .fill(Palette.ground.opacity(browser.prefs.fieldHidesPage ? 1 : 0.74))
+                        .fill(Palette.ground.opacity(browser.prefs.fieldHidesPage ? 1 : 0.20))
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)
@@ -144,19 +144,10 @@ struct Omnibox: View {
             .frame(height: 22)
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
+            .lunaSurface(Capsule(), Palette.raised.opacity(0.55), depth: .recessed)
             .background {
-                ZStack {
-                    // A slow, almost invisible breath under the field. It is
-                    // the only thing on an empty tab, and a thing that never
-                    // moves at all reads as a picture of an app rather than
-                    // an app. Not over a theme (Settings › Themes): the wall
-                    // moves the eye already, and the ink's haze lay over a
-                    // picture as a white or dark smudge (idea 952).
-                    UnlessThemed(over: over) { Breath() }
-
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Palette.card.shadow(.inner(color: .black.opacity(0.12), radius: 6, y: 2)))
-                }
+                LunaFrost(strong: true, withinWindow: true)
+                    .clipShape(Capsule())
             }
             .overlay { if refused { RoundedRectangle(cornerRadius: 14).fill(Color.red.opacity(0.08)).allowsHitTesting(false) } }
             .modifier(Shake(travel: shake))
@@ -191,7 +182,8 @@ struct Omnibox: View {
             ForEach(Array(browser.offers.enumerated()), id: \.element.id) { index, offer in
                 Row(offer: offer, picked: browser.picked == index)
                     .contentShape(Rectangle())
-                    .onTapGesture { browser.take(offer) }
+                    .onTapGesture { LunaSounds.press(); browser.take(offer) }
+                    .lunaPointer()
             }
             if let note = browser.switcherNote {
                 Text(note)
@@ -203,7 +195,8 @@ struct Omnibox: View {
             }
         }
         .padding(6)
-        .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.raised)
+        .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.raised.opacity(0.55))
+        .background { LunaFrost(strong: true, withinWindow: true).clipShape(RoundedRectangle(cornerRadius: 20)) }
         .transition(.scale(scale: 0.98, anchor: .top).combined(with: .opacity))
     }
 
@@ -393,7 +386,7 @@ private struct SiteOfferRow: View {
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 6)
                 .frame(height: 18)
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+                
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -432,7 +425,7 @@ struct WallBacking<S: InsettableShape>: View {
     var body: some View {
         if HomeBackground.behind(prefs) {
             shape.fill(Palette.ground.opacity(0.82))
-                .overlay(shape.strokeBorder(Palette.hairline))
+                
         }
     }
 }
@@ -587,11 +580,11 @@ struct AddressField: NSViewRepresentable {
     /// In the address bar there is no doubt where: it is the tab's own.
     private static func placeholderWords(for browser: Browser) -> String {
         if let site = browser.siteChip { return "Search \(site.name)" }
-        if browser.editingInline { return "Enter a web address" }
+        if browser.editingInline { return "Search or enter URL" }
         switch browser.fieldMode {
         case .blank: return "Enter a web address"
-        case .newTab: return "New tab: enter a web address"
-        case .thisTab: return "This tab: enter a web address"
+        case .newTab: return "Search or enter URL"
+        case .thisTab: return "Search or enter URL"
         case .switcher: return "Switch to an open tab"
         }
     }
@@ -612,7 +605,7 @@ struct AddressField: NSViewRepresentable {
             string: words,
             attributes: [
                 .font: NSFont.systemFont(ofSize: size),
-                .foregroundColor: NSColor(Palette.ink.opacity(0.3)),
+                .foregroundColor: Palette.NS.muted,
             ]
         )
     }

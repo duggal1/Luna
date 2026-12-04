@@ -69,7 +69,7 @@ struct WelcomePanel: View {
                     default: early
                     }
                 }
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 560)
                 .id(page)
                 .transition(.asymmetric(
                     insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity),
@@ -93,12 +93,14 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Plate(size: 72)
+            LunaMetallicWelcomeMark()
+                .frame(width: 132, height: 144)
+                .accessibilityHidden(true)
             VStack(spacing: 10) {
                 Text("Luna")
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(Palette.ink)
-                Text("A browser for you and your agents.")
+                Text("For you and your agents.")
                     .font(.system(size: 14.5))
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
@@ -114,14 +116,14 @@ struct WelcomePanel: View {
     private var devices: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 14) {
-                Choice("Sync with iCloud", "Open tabs, pins, spaces, bookmarks and a few settings, on your iPhone and other Macs. End-to-end encrypted, in your own iCloud.", on: $syncs, plain: true)
-                Rule(inset: 0)
-                Choice("Handoff", "The page in front shows up on your iPhone and iPad.", on: $handsOff, plain: true)
+                Choice("Sync with iCloud", "Encrypted tabs and bookmarks across devices.", on: $syncs, plain: true)
+                Color.clear.frame(height: 2)
+                Choice("Handoff", "Continue on iPhone or iPad.", on: $handsOff, plain: true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text("Nothing starts until you leave this welcome. Both are in Settings › General.")
+            .lunaSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), Palette.card)
+            Text("Sync starts after setup.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 4)
@@ -131,7 +133,7 @@ struct WelcomePanel: View {
 
     private var bring: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("Bring things over.", "Passwords go into your keychain, bookmarks into the menu, and history means the address field already knows where you go. Nothing in the other browser changes.")
+            heading("Import your data", "Keep your existing browser untouched.")
 
             let sources = ImportSource.installed()
             let unreadable = Chromium.unreadable()
@@ -160,19 +162,19 @@ struct WelcomePanel: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.faint)
                     if importsPasswords {
-                        Choice("Passwords", "macOS will ask once for that browser's keychain key", on: $wantsPasswords)
+                        Choice("Passwords", "Requires Keychain permission", on: $wantsPasswords)
                     } else {
                         Text((source ?? sources[0]).passwordsInPasswordsApp
                              ? "\((source ?? sources[0]).name) keeps passwords in the Passwords app: export them there, then bring in the file below."
                              : "Passwords from \((source ?? sources[0]).name) aren't supported yet.")
                             .font(.system(size: 13)).foregroundStyle(Palette.muted)
                     }
-                    Choice("Bookmarks", "Folders and all, behind the bookmark button", on: $wantsBookmarks)
-                    Choice("History", "The last few thousand places, for finishing addresses", on: $wantsHistory)
+                    Choice("Bookmarks", "", on: $wantsBookmarks)
+                    Choice("History", "", on: $wantsHistory)
                 }
 
                 HStack(spacing: 12) {
-                    Big(bringing ? "Bringing…" : "Bring them in", filled: true) { bringAll() }
+                    Big(bringing ? "Bringing…" : "Import", filled: true) { bringAll() }
                         .disabled(bringing || brought != nil || !((importsPasswords && wantsPasswords) || wantsHistory || wantsBookmarks))
                     if bringing { Ring(size: 10) }
                     if let brought {
@@ -194,13 +196,13 @@ struct WelcomePanel: View {
 
             // Safari, a browser on another Mac, one Search can't read: what
             // it exported, bookmarks, passwords or Safari's own ZIP.
-            Pill("From a file another browser exported…") { browser.importFile() }
+            Pill("Import a file") { browser.importFile() }
         }
     }
 
     private var hold: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("Two ways to hold it.", "Titles down the side, or across the top. The grey slides to the tab you pick either way, and you can change your mind with ⇧⌘S.")
+            heading("Choose a layout", "Switch anytime with ⇧⌘S.")
             HStack(spacing: 12) {
                 Way(title: "Sidebar", sidebar: true, glyph: prefs.glyph, chosen: prefs.sidebar) {
                     withAnimation(Motion.glide) { prefs.sidebar = true }
@@ -210,7 +212,7 @@ struct WelcomePanel: View {
                 }
             }
             HStack(spacing: 12) {
-                Text("Tabs wear")
+                Text("Tab icons")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                 Segmented(options: Glyph.allCases.map { ($0, $0.title) }, selection: $prefs.glyph)
@@ -227,7 +229,7 @@ struct WelcomePanel: View {
                 Text("Coming from Arc?")
                     .font(.system(size: 13.5))
                     .foregroundStyle(Palette.ink)
-                Text(arcSaid ?? "Tabs on the left, spaces, pinned rows, and Arc's habits: tabs that close after 12 hours, peek, the floating video.")
+                Text(arcSaid ?? "Sidebar, spaces and pinned tabs.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -256,7 +258,7 @@ struct WelcomePanel: View {
 
     private var links: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("Links from other apps.", "A click in Mail, in Slack, in a PDF — macOS sends it to whichever browser is the default. It can be this one.")
+            heading("Default browser", "Open links from other apps in Luna.")
             HStack(spacing: 12) {
                 if isDefault {
                     HStack(spacing: 8) {
@@ -281,7 +283,7 @@ struct WelcomePanel: View {
             .animation(Motion.settle, value: isDefault)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("A few things worth knowing")
+                Text("Shortcuts")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Palette.faint)
                     .textCase(.uppercase)
@@ -334,13 +336,13 @@ struct WelcomePanel: View {
             Spacer()
             if page > 0 {
                 Button("Back") { forward = false; page -= 1 }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LunaPressStyle())
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
             }
             if page < pages - 1 {
                 Button("Skip") { finish() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LunaPressStyle())
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
             }
@@ -452,10 +454,10 @@ struct WelcomePanel: View {
                     .foregroundStyle(filled ? Palette.actionInk : Palette.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .lunaSurface(Capsule(), filled ? Palette.action : (hovering ? Palette.wash : Palette.control), depth: filled ? .action : .recessed)
+                    .lunaSurface(Capsule(), hovering ? Palette.hover : (filled ? Palette.action : Palette.control), depth: filled ? .action : .recessed)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .onHover { hovering = $0 }
         }
     }
@@ -478,8 +480,10 @@ struct WelcomePanel: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 13.5)).foregroundStyle(Palette.ink)
-                    Text(detail).font(.system(size: 11.5)).foregroundStyle(plain ? Palette.muted : Palette.faint)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !detail.isEmpty {
+                        Text(detail).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer()
                 Switch(on: $on)
@@ -515,7 +519,7 @@ struct WelcomePanel: View {
                                 }
                                 .padding(8)
                                 .frame(width: 62)
-                                Rectangle().fill(Palette.hairline).frame(width: 1)
+                                Color.clear.frame(width: 2)
                                 Spacer()
                             }
                         } else {
@@ -534,23 +538,16 @@ struct WelcomePanel: View {
                         }
                     }
                     .frame(height: 110)
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+
                     Text(title)
                         .font(.system(size: 13, weight: chosen ? .medium : .regular))
                         .foregroundStyle(chosen ? Palette.ink : Palette.muted)
                 }
                 .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(chosen ? Palette.wash : (hovering ? Palette.hover : .clear))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(chosen ? Palette.ink.opacity(0.35) : Palette.hairline, lineWidth: 1)
-                )
+                .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), chosen || hovering ? Palette.nested : Palette.card)
                 .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
             .animation(Motion.settle, value: chosen)

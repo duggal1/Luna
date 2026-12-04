@@ -416,9 +416,9 @@ struct SideBar: View {
             ZStack {
                 // On glass the window's ground shows through (Glass.swift).
                 if browser.columnGlass {
-                    GlassGround(prefs: prefs, look: browser.wash, frosted: true)
+                    LunaFrost(strong: true, withinWindow: true)
                 } else if browser.columnGround {
-                    onFrame ? Palette.frame : Palette.ground
+                    LunaFrost(strong: false, withinWindow: true)
                 }
                 if landing { greys.hover }
                 // The space's colour, if it has one: over the ground, so the
@@ -430,9 +430,6 @@ struct SideBar: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        }
-        .overlay(alignment: innerEdge) {
-            if !onFrame { Rectangle().fill(Palette.hairline).frame(width: 1) }
         }
         // A fixed width with icons only: nothing to pull. The strip keeps
         // its edge, to be pulled back out to titles.
@@ -2282,7 +2279,7 @@ private struct PinSquare: View, Equatable {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .fill(Palette.nestedHover.opacity(0.40))
                     .allowsHitTesting(false)
             }
         }
@@ -2328,6 +2325,8 @@ private struct PinSquare: View, Equatable {
             if !inMap { PinPreview.hover(on, tab: tab, in: browser) }
         }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
+        .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) } }
+        .lunaPointer()
         // Another space's page draws its squares too: only this space's say
         // where they are.
         .modifier(SiteCardPanel.Square(id: tab.id, on: !inMap && browser.tabs.contains { $0 === tab }))
@@ -2604,7 +2603,7 @@ private struct SideRow: View, Equatable {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Palette.ink.opacity(0.35), lineWidth: 1)
+                    .fill(Palette.nestedHover.opacity(0.40))
                     .allowsHitTesting(false)
             }
         }
@@ -2629,6 +2628,8 @@ private struct SideRow: View, Equatable {
             Bench.rowAppeared(now, hover: hover)
         }
         .contextMenu { if interactive { TabMenu(browser: browser, tab: tab, close: close) } }
+        .overlay { if interactive { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close) } } }
+        .lunaPointer()
         .background {
             if interactive && prefs.splitView {
                 SplitDropZone(browser: browser, tab: tab, kind: .strip)
@@ -2672,10 +2673,10 @@ private struct SideRow: View, Equatable {
             .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: tab.id))
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.wash)
+                .fill(greys.wash.shadow(.inner(color: .black.opacity(0.20), radius: 5, y: 2)))
         } else if hovering {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.hover)
+                .fill(greys.hover.shadow(.inner(color: .black.opacity(0.15), radius: 5, y: 2)))
         }
     }
 
@@ -2707,8 +2708,8 @@ struct Quiet: View {
         Button(action: act) {
             HStack(spacing: 8) {
                 if centred { Spacer(minLength: 0) }
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .medium))
+                LunaPixelIcon(name: icon)
+                    .frame(width: 12, height: 12)
                     .frame(width: 15)
                 if !title.isEmpty {
                     Text(title)
@@ -2726,7 +2727,7 @@ struct Quiet: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: hovering)
     }
@@ -2763,7 +2764,7 @@ struct KeepLine: View {
                     .foregroundStyle(Palette.muted)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .shortcutHelp { "Close the tabs under the line. Pins and groups stay; \($0.display("file.reopen") ?? "Reopen Closed Tab") brings them all back." }
                 .transition(.opacity)
             }
@@ -2796,7 +2797,7 @@ struct Speaker: View {
                 .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .help(tab.muted ? "Unmute Tab" : "Mute Tab")
         .animation(Motion.quick, value: hovering)
@@ -2829,8 +2830,8 @@ struct Door: View {
         Button {
             if opened { opened = false } else { act() }
         } label: {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
+            LunaPixelIcon(name: icon)
+                .frame(width: 13, height: 13)
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque
@@ -2845,7 +2846,7 @@ struct Door: View {
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35).onEnded { _ in
                 guard let menu = held?() else { return }
@@ -2853,7 +2854,7 @@ struct Door: View {
                 // Opened under the pointer while the button is still down,
                 // so dragging onto a row and letting go picks it, as in
                 // Safari. popUp returns once the menu has closed.
-                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+                LunaContextPanel.shared.show(menu: menu, at: NSEvent.mouseLocation)
                 // The press ended inside the menu, so no click may reach the
                 // button after all; don't let this one swallow the next.
                 DispatchQueue.main.async { opened = false }
@@ -2890,7 +2891,7 @@ private struct RightClick: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) {
             guard let menu = pages?() else { return }
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            LunaContextPanel.shared.show(menu: menu, at: NSEvent.mouseLocation)
         }
 
         /// The same menu, for the bench (`columnmenu`).
@@ -3043,7 +3044,7 @@ private struct FoldDoor: View {
 
     var body: some View {
         Door(icon: right ? "sidebar.right" : "sidebar.left",
-             help: browser.folded ? "Keep the Sidebar Out   ⌘S" : "Hide Sidebar   ⌘S") {
+             help: browser.folded ? "Keep the Sidebar Out   ⌘B" : "Hide Sidebar   ⌘B") {
             browser.toggleFold()
         }
         .accessibilityLabel(browser.folded ? "Show Sidebar" : "Hide Sidebar")

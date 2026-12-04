@@ -1593,7 +1593,7 @@ final class Preferences: ObservableObject {
         let agentsAsked = store.bool(forKey: "agents")
         let agentsAllowed = agentsAsked && (Store.testing || Preferences.agentsMark.given)
         agents = agentsAllowed
-        agentCursorStyle = store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)) ?? .finrow
+        agentCursorStyle = store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)) ?? .standard
         agentCursorGlow = store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)) ?? .soft
         agentCursorVisible = store.object(forKey: "agents.cursor.visible") as? Bool ?? true
         if agentsAsked, !agentsAllowed {
@@ -1638,7 +1638,7 @@ final class Preferences: ObservableObject {
         Scrollbars.fade = fades
         addressWidth = store.string(forKey: "address.width").flatMap(AddressWidth.init) ?? .small
         addressPlace = store.string(forKey: "address.place").flatMap(AddressPlace.init) ?? .side
-        glass = store.bool(forKey: "window.glass")
+        glass = (store.object(forKey: "window.glass") as? Bool) ?? true
         glassGrain = (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) } ?? 0.2
         glassClear = (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) } ?? 0.5
         glassStyle = store.string(forKey: "window.glass.style").flatMap(GlassStyle.init) ?? .frosted
@@ -1959,7 +1959,7 @@ final class Preferences: ObservableObject {
     /// bool as launch reads them: any line, or none, is off, and that is
     /// written back.
     func reread() {
-        take(\.agentCursorStyle, "agents.cursor.style", store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)), or: .finrow)
+        take(\.agentCursorStyle, "agents.cursor.style", store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)), or: .standard)
         take(\.agentCursorGlow, "agents.cursor.glow", store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)), or: .soft)
         take(\.agentCursorVisible, "agents.cursor.visible", store.object(forKey: "agents.cursor.visible") as? Bool, or: true)
         take(\.look, "look", store.string(forKey: "look").flatMap(Look.init), or: .system)

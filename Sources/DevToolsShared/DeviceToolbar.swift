@@ -44,6 +44,7 @@ struct EmulatedDevice: Identifiable, Hashable {
 
     static let all: [EmulatedDevice] = [
         .init(title: "iPhone SE", width: 375, height: 667, scale: 2, userAgent: iPhone),
+        .init(title: "iPhone 13", width: 390, height: 844, scale: 3, userAgent: iPhone),
         .init(title: "iPhone 16", width: 393, height: 852, scale: 3, userAgent: iPhone),
         .init(title: "iPhone 16 Pro Max", width: 440, height: 956, scale: 3, userAgent: iPhone),
         .init(title: "Pixel 9", width: 412, height: 924, scale: 2.625, userAgent: android("Pixel 9")),

@@ -1118,6 +1118,14 @@ struct DragStrip: NSViewRepresentable {
             return super.hitTest(point)
         }
 
+        override func rightMouseDown(with event: NSEvent) {
+            if let menu = rightMenu?() {
+                LunaContextPanel.shared.show(menu: menu, at: NSEvent.mouseLocation)
+            } else {
+                super.rightMouseDown(with: event)
+            }
+        }
+
         override func menu(for event: NSEvent) -> NSMenu? {
             rightMenu?() ?? super.menu(for: event)
         }

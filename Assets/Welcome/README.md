@@ -1,0 +1,1 @@
+MetallicPaint from the user-supplied React Bits source (reactbits.dev), adapted to a single-mount standalone WebGL2 view without React. Original shaders and shape processing retained. Runs only on the first onboarding page. Verify upstream license requirements before public redistribution.

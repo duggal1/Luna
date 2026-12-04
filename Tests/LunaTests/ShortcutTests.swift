@@ -124,11 +124,12 @@ final class ShortcutTests: XCTestCase {
     func testRecentTabsSwitcherCanBeRebound() {
         let store = ShortcutStore()
         let controlTab = KeyCombo("tab", command: false, control: true)
-        let back = KeyCombo("tab", command: false, shift: true, control: true)
-        XCTAssertEqual(store.key(for: Command.recentTabs), controlTab)
-        XCTAssertEqual(KeyCombo.recentSwitch(controlTab, key: controlTab), false)
-        XCTAssertEqual(KeyCombo.recentSwitch(back, key: controlTab), true)
-        XCTAssertEqual(store.recentHold, .control)
+        let optionTab = KeyCombo("tab", command: false, option: true)
+        let back = KeyCombo("tab", command: false, shift: true, option: true)
+        XCTAssertEqual(store.key(for: Command.recentTabs), optionTab)
+        XCTAssertEqual(KeyCombo.recentSwitch(optionTab, key: optionTab), false)
+        XCTAssertEqual(KeyCombo.recentSwitch(back, key: optionTab), true)
+        XCTAssertEqual(store.recentHold, .option)
 
         // Tab with ⌃ or ⌥ is a key to give; alone, with ⇧ or with ⌘ it isn't.
         XCTAssertFalse(KeyCombo.isReserved(controlTab))
@@ -147,12 +148,23 @@ final class ShortcutTests: XCTestCase {
         XCTAssertTrue(store.recentHeld([.option, .shift]))
         XCTAssertFalse(store.recentHeld([.control]))
         // ⌃Tab, freed, goes to the page — or to the command it is given.
-        XCTAssertTrue(store.isFreed(controlTab))
-        store.assign(controlTab, to: "tabs.next")
-        XCTAssertEqual(store.customCommand(on: controlTab)?.id, "tabs.next")
+        XCTAssertTrue(store.isFreed(optionTab))
+        store.assign(optionTab, to: "tabs.next")
+        XCTAssertEqual(store.customCommand(on: optionTab)?.id, "tabs.next")
         XCTAssertEqual(store.key(for: Command.recentTabs), optionE)
         store.resetAll()
-        XCTAssertEqual(store.key(for: Command.recentTabs), controlTab)
+        XCTAssertEqual(store.key(for: Command.recentTabs), optionTab)
+    }
+
+    func testLunaChromeDefaultsAndDevicePresets() {
+        let store = ShortcutStore()
+        XCTAssertEqual(store.key(for: "view.fold"), KeyCombo("b"))
+        XCTAssertEqual(store.key(for: "view.mobilePreview"), KeyCombo("i", option: true))
+        XCTAssertEqual(store.key(for: "view.reloadOrigin"), KeyCombo("r", shift: true))
+        XCTAssertEqual(store.key(for: "bookmarks.add"), KeyCombo("d"))
+        XCTAssertEqual(store.key(for: "tabs.next"), KeyCombo("tab", command: false, control: true))
+        XCTAssertEqual(LunaMobileDevice.iPhone13.width, 390)
+        XCTAssertEqual(LunaMobileDevice.iPhone16.height, 852)
     }
 
     func testConflictsWithSpaceKeysUseExistingReassignmentAndReset() {

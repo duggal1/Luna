@@ -46,6 +46,7 @@ struct SearchApp: App {
         // pages; its own fields aren't sign-in forms. Registered, so kept
         // in memory only: a `defaults write` still wins.
         UserDefaults.standard.register(defaults: ["NSAutoFillHeuristicsEnabled": false])
+        LunaStandardCursor.install()
         // Settings › General › Start with a fresh window: the files are cut
         // down before any window reads its row from them.
         if Store.settings.bool(forKey: Preferences.freshKey) {
@@ -198,7 +199,7 @@ struct SearchApp: App {
                 .shortcut("view.sidebar")
                 // Folded away, not moved (see Fold.swift) — the column, or the
                 // strip across the top.
-                Button(browser.foldTitle) { browser.toggleFold() }
+                Button(browser.prefs.sidebar ? (browser.folded ? "Show Sidebar" : "Hide Sidebar") : (browser.folded ? "Show Tab Bar" : "Hide Tab Bar")) { browser.toggleFold(forceVisibility: true) }
                     .shortcut("view.fold")
                 Picker("Tabs Wear", selection: Binding(
                     get: { browser.prefs.glyph },
@@ -294,6 +295,8 @@ struct SearchApp: App {
                 // View › Developer uses, takes these three keys; Web
                 // Inspector stays here without them (DevToolsPackages.swift).
                 let taken = DevToolsPackages.shared.takenKeys
+                Button(browser.mobilePreview == nil ? "Mobile Preview" : "Close Mobile Preview") { browser.toggleMobilePreview() }
+                    .shortcut("view.mobilePreview")
                 Button("Web Inspector") { browser.toggleWebInspector() }
                     .shortcut(taken["devtools"] == nil ? "view.inspector" : nil)
                 Button("JavaScript Console") { browser.showWebConsole() }
@@ -1708,6 +1711,16 @@ struct ContentView: View {
             // is the page's, which lets the pointer go on it, ahead of the
             // find bar, the field, or a full screen's Esc twice.
             if PointerLock.shared.escape(event) { return event }
+            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.mobilePreview") {
+                browser.toggleMobilePreview(); return nil
+            }
+            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.fold") {
+                browser.toggleFold(forceVisibility: true); return nil
+            }
+            if let combo = KeyCombo(event: event) {
+                if combo == ShortcutStore.shared.key(for: "tabs.next") { browser.step(1); return nil }
+                if combo == ShortcutStore.shared.key(for: "tabs.previous") { browser.step(-1); return nil }
+            }
             if DevToolsPackages.keyDown(event, in: browser) { return nil }
             // Escape on a page filling the screen is WebKit's, which leaves
             // on the first one, as Safari does. Its window isn't a browser's,
@@ -2299,7 +2312,7 @@ struct ContentView: View {
         case "c" where shifted:
             browser.copyAddress()
         case "d" where !shifted:
-            browser.duplicate()
+            browser.bookmarkCurrent()
         // Dark pages, the site you're on (see Dusk.swift). Off, the key is
         // the page's.
         case "d" where shifted:
@@ -2354,10 +2367,11 @@ struct ContentView: View {
         case "s" where shifted:
             browser.toggleSidebar()
         case "s" where !shifted:
-            // The column or the strip, folded away (see Fold.swift).
-            browser.toggleFold()
+            browser.savePage()
+        case "b" where !shifted:
+            browser.toggleFold(forceVisibility: true)
         case "b" where shifted:
-            browser.bookmarkCurrent()
+            withAnimation(Motion.glide) { browser.prefs.bookmarksBar.toggle() }
         case "," where !shifted:
             browser.tuning = true
         case "h" where shifted:
@@ -2406,7 +2420,7 @@ struct ContentView: View {
         case "r" where !shifted:
             browser.reload()
         case "r" where shifted:
-            browser.toggleReader()
+            browser.reload(fromOrigin: true)
         case "[":
             shifted ? browser.step(-1) : browser.back()
         case "]":

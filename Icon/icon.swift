@@ -6,7 +6,7 @@ let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppIc
 
 let plateColor = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
 let markColor = NSColor(srgbRed: 0, green: 4.0 / 255, blue: 1, alpha: 1)
-let markFraction: CGFloat = 0.70
+let markFraction: CGFloat = 0.59
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
 /// Original 36 × 44 pixel geometry supplied for Luna.

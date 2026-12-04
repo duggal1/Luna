@@ -213,7 +213,7 @@ struct Hunt: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Palette.faint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
             }
         }
         .padding(.horizontal, 12)
@@ -261,6 +261,6 @@ struct Quick: View {
                 .padding(.vertical, 4)
                 .lunaSurface(Capsule(), Palette.control, depth: .recessed)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
     }
 }
