@@ -300,12 +300,15 @@ final class StageView: NSView {
     private var agentCursor: AgentCursorOverlay?
 
     /// Never present a marker on a hidden or background page.
-    func presentAgentCursor(on web: WKWebView, at local: NSPoint, mode: AgentPointerMode, clicked: Bool) -> Bool {
+    func showsAgentPage(_ web: WKWebView) -> Bool {
         guard wanted === web, web.superview === self, web.alphaValue > 0.01,
-              !web.isHiddenOrHasHiddenAncestor, web.bounds.contains(local),
-              web.fullscreenState == .notInFullscreen,
-              let window, window.isVisible, !window.isMiniaturized,
-              NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else {
+              !web.isHiddenOrHasHiddenAncestor, web.fullscreenState == .notInFullscreen,
+              let window, window.isVisible, !window.isMiniaturized else { return false }
+        return NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) })
+    }
+
+    func presentAgentCursor(on web: WKWebView, at local: NSPoint, mode: AgentPointerMode, clicked: Bool) -> Bool {
+        guard showsAgentPage(web), web.bounds.contains(local) else {
             clearAgentCursor()
             return false
         }

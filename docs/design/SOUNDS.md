@@ -13,3 +13,7 @@ Source: [duggal1/Sound-Library](https://github.com/duggal1/Sound-Library), `publ
 | [confirm-choice](https://github.com/duggal1/Sound-Library/blob/main/public/sounds/collection/confirm-choice.wav) | `697048f294bbd30f29c1a38749d19b4dbeca659b` | Kenney, Audio/confirmation_001.ogg |
 
 The source marks its subjective listening reviews pending. Native decoding tests verify data format and duration, not perceived quality.
+
+## UX and playback
+
+Appearance → Interaction sounds: master switch (off by default), independent agent/browser-controls switches, volume, four cue choices with Off and explicit preview, Reset. The row is nested under Appearance and indexed for find without increasing the row budget. The audio implementation plays a single short native AVAudioPlayer voice; rate-limited, no loops, no global event monitor, no network, no audio permissions. Agent feedback only for actual native mouse-down, dispatched keyboard input, verified field writes and focus; no invented agent hover or task-completion audio. Native rail hover and navigation/segmented selection clicks are instrumented; this does not capture arbitrary webpage sounds or global mouse/keyboard actions. The user may audition while muted by master (volume zero still mutes). Stop/idle or tab change invalidates queued cues. Maintain visible focus and semantic selection; replace cosmetic settings outlines with surfaces and a checkmark. Native decoding and preference/policy checks do not prove listening quality or physical latency.
