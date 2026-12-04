@@ -22,6 +22,23 @@ class UXContract(unittest.TestCase):
                 self.assertLess(peak, .9)
                 self.assertGreater(rms, .005)
 
+    def test_compact_surface_contract(self):
+        src = ROOT / "Sources" / "Luna"
+        design = (src / "Design.swift").read_text()
+        self.assertIn("case .badge:", design)
+        self.assertIn("topRadius = 4; bottomRadius = 4", design)
+        for name, start in (
+            ("UnreadBadge.swift", "struct UnreadBadge: View"),
+            ("Profiles.swift", "struct ProfileBadge: View"),
+            ("Peek.swift", "struct PeekBadge: View"),
+            ("Extensions.swift", "private struct ExtensionIcon: View"),
+        ):
+            with self.subTest(name=name):
+                body = (src / name).read_text().split(start, 1)[1].split("\n}", 1)[0]
+                self.assertIn("depth: .badge", body)
+                self.assertNotIn(".strokeBorder(", body)
+                self.assertNotIn(".shadow(color:", body)
+
     def test_integration_contract(self):
         src = ROOT / "Sources" / "Luna"
         interaction = (src / "LunaInteraction.swift").read_text()
