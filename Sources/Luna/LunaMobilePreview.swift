@@ -70,6 +70,9 @@ enum LunaMobileDevice: String, CaseIterable, Identifiable {
     var topChrome: CGFloat { cutout == .homeButton ? 42 : 48 }
     var bottomChrome: CGFloat { cutout == .homeButton ? 52 : 20 }
     var shellRadius: CGFloat { cutout == .homeButton ? 32 : 56 }
+    func fit(in room: CGSize) -> CGFloat {
+        min(1, max(0, min((room.width - 24) / shellSize.width, (room.height - 24) / shellSize.height)))
+    }
     var shellSize: CGSize {
         CGSize(width: width + 2 * bezel, height: height + topChrome + bottomChrome)
     }
@@ -84,7 +87,7 @@ struct LunaIPhoneFrame<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.colorScheme) private var scheme
 
-    private var shell: Color { scheme == .dark ? Color(red: 10.0/255, green: 10.0/255, blue: 10.0/255) : .black }
+    private var shell: Color { scheme == .dark ? Color(red: 39.0/255, green: 39.0/255, blue: 42.0/255) : .black }
     private var screenRadius: CGFloat { device.cutout == .homeButton ? 4 : device.shellRadius - device.bezel - 6 }
 
     var body: some View {
@@ -115,7 +118,7 @@ struct LunaIPhoneFrame<Content: View>: View {
         case .island:
             Capsule()
                 .fill(Color.black)
-                .frame(width: min(126, device.width * 0.282), height: 28)
+                .frame(width: device.shellSize.width * 96 / 340, height: 28)
                 .overlay(alignment: .trailing) {
                     Circle().fill(Color(red: 20.0/255, green: 20.0/255, blue: 20.0/255))
                         .frame(width: 5, height: 5)

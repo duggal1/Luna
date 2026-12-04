@@ -93,7 +93,10 @@ struct Omnibox: View {
                     // Or out of sight, for whoever asked (Settings › Hide
                     // the page behind the field).
                     Rectangle()
-                        .fill(Palette.ground.opacity(browser.prefs.fieldHidesPage ? 1 : 0.20))
+                        .fill(Palette.ground.opacity(browser.prefs.fieldHidesPage ? 1 : 0.32))
+                        .background {
+                            if !browser.prefs.fieldHidesPage { LunaFrost(withinWindow: true) }
+                        }
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)

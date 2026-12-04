@@ -936,8 +936,8 @@ struct SpaceDot: View {
     var body: some View {
         Button { SpaceMenu.show(for: browser) } label: {
             ZStack {
-                Image(systemName: shown?.symbol ?? symbol)
-                    .font(.system(size: 12, weight: .medium))
+                LunaPixelIcon(name: shown?.symbol ?? symbol)
+                    .frame(width: 13, height: 13)
                     // Hovered and at rest as the doors beside it are (Door, idea 1034).
                     .foregroundStyle(tint ?? (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                     .id(shown?.key ?? key)
@@ -949,15 +949,10 @@ struct SpaceDot: View {
             }
             .frame(width: SpaceDot.width, height: 26)
             .clipped()
-            .background(
-                // A coloured space's dot sits on a wash of its colour, enough
-                // to tell spaces apart at the edge of the eye.
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(tint.map { $0.opacity(hovering ? 0.24 : 0.14) } ?? (hovering ? greys.hover : .clear))
-            )
+            .lunaSurface(Capsule(), tint.map { $0.opacity(hovering ? 0.24 : 0.14) } ?? (hovering ? greys.hover : .clear), depth: .recessed)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: space.look)
         .help("\(browser.space.name) — \(KeyCombo.spacesOnCommand ? "⌘1–⌘9" : "⌃1–⌃9"), or two fingers \(browser.prefs.sidebar ? "sideways" : "up or down") over the tabs, to switch")
@@ -985,9 +980,7 @@ struct SpaceDot: View {
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .background(Palette.ground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+                    .lunaSurface(Capsule(), Palette.raised, depth: .badge)
                     .offset(x: browser.prefs.sidebar ? 0 : SpaceDot.width + 4, y: browser.prefs.sidebar ? -30 : 0)
                     .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: browser.prefs.sidebar ? .bottomLeading : .leading)))
@@ -1134,7 +1127,7 @@ enum SpaceMenu {
 
     static func show(for browser: Browser) {
         SpaceLookPopover.anchor = NSEvent.mouseLocation
-        menu(for: browser).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        LunaContextPanel.shared.show(menu: menu(for: browser), at: NSEvent.mouseLocation)
     }
 
     /// The menu itself, for show() to pop up, and for the bench to read.

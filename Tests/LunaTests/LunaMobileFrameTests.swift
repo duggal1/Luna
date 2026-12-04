@@ -30,6 +30,18 @@ final class LunaMobileFrameTests: XCTestCase {
         XCTAssertEqual(LunaMobileDevice.iPhoneSE.size, CGSize(width: 375, height: 667))
     }
 
+    func testWholePhoneFitsWithoutChangingLogicalViewport() {
+        for room in [CGSize(width: 900, height: 650), CGSize(width: 320, height: 450), CGSize(width: 1400, height: 1200)] {
+            for device in LunaMobileDevice.allCases {
+                let scale = device.fit(in: room)
+                XCTAssertGreaterThan(scale, 0)
+                XCTAssertLessThanOrEqual(scale, 1)
+                XCTAssertLessThanOrEqual(device.shellSize.width * scale, room.width - 24 + 0.001)
+                XCTAssertLessThanOrEqual(device.shellSize.height * scale, room.height - 24 + 0.001)
+            }
+        }
+    }
+
     func testDecorativeShellDoesNotConsumeViewport() {
         for device in LunaMobileDevice.allCases {
             XCTAssertEqual(device.shellSize.width - 2 * device.bezel, device.width)

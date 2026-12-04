@@ -242,7 +242,7 @@ final class SettingsIndexTests: XCTestCase {
     /// Home background: Off, Solid colour, Gradient and Image. A wall or the
     /// stickers left by an earlier build reads as Off, and its line stays.
     func testRetiredHomeThemesReadAsOff() {
-        XCTAssertEqual(HomeTheme.Family.allCases.map(\.title), ["Off", "Solid colour", "Gradient", "Image"])
+        XCTAssertEqual(HomeTheme.Family.allCases.map(\.title), ["Off", "Solid colour", "Gradient", "Art", "Image"])
         for name in ["openRoad", "monsoonForest", "stickers"] {
             XCTAssertEqual(HomeTheme.stored(name), .off, name)
         }

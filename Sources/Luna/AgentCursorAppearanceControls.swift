@@ -37,20 +37,7 @@ struct AgentCursorAppearanceControls: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.ink)
                     Spacer()
-                    Menu {
-                        ForEach(AgentCursorStyle.allCases, id: \.self) { style in
-                            Button { prefs.agentCursorStyle = style } label: {
-                                if prefs.agentCursorStyle == style { Label(style.title, systemImage: "checkmark") }
-                                else { Text(style.title) }
-                            }
-                        }
-                    } label: {
-                        Text(prefs.agentCursorStyle.title)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    LunaChoice(selection: $prefs.agentCursorStyle, options: AgentCursorStyle.allCases.map { ($0, $0.title) })
                     .accessibilityLabel("Agent cursor style")
                     .accessibilityValue(prefs.agentCursorStyle.title)
                 }
@@ -82,7 +69,7 @@ struct AgentCursorAppearanceControls: View {
                         }
                     }
                     .padding(3)
-                    .background(Palette.control, in: Capsule())
+                    .lunaSurface(Capsule(), Palette.control, depth: .recessed)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Agent cursor glow")
                 }
@@ -115,13 +102,13 @@ struct AgentCursorAppearanceControls: View {
             Button(action: action) {
                 Text(value.title)
                     .font(.system(size: 12, weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Palette.ground : Palette.ink)
+                    .foregroundStyle(selected ? Color.white : Palette.ink)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 27)
-                    .background(selected ? Palette.ink : (hover ? Palette.wash : .clear), in: Capsule())
+                    .lunaSurface(Capsule(), selected ? LunaAccent.blue : (hover ? Palette.wash : .clear), depth: .recessed)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .accessibilityAddTraits(selected ? .isSelected : [])
             .onHover { hover = $0 }
             .animation(Motion.quick, value: hover)

@@ -43,6 +43,13 @@ enum IconBackdrop {
         let mean: Double
         let lightShare: Double
         let darkShare: Double
+        var monochrome: Bool = false
+        var transparent: Bool = false
+    }
+
+    static func shouldTemplate(_ icon: NSImage, dark: Bool) -> Bool {
+        guard let shade = shade(of: icon), shade.monochrome, shade.transparent else { return false }
+        return dark ? shade.mean < 0.18 && shade.lightShare < 0.08 : shade.mean > 0.75 && shade.darkShare < 0.08
     }
 
     static func contrast(_ a: Double, _ b: Double) -> Double {
@@ -88,13 +95,17 @@ enum IconBackdrop {
             return true
         }
         guard drawn else { return nil }
-        var total = 0.0, weight = 0.0, light = 0.0, darkWeight = 0.0
+        var total = 0.0, weight = 0.0, light = 0.0, darkWeight = 0.0, chroma = 0.0, clear = 0
         // 3:1 against each square's luminance.
         let lightEnough = 3 * (darkGround + 0.05) - 0.05
         let darkEnough = (lightGround + 0.05) / 3 - 0.05
         for index in stride(from: 0, to: pixels.count, by: 4) {
             let alpha = Double(pixels[index + 3]) / 255
-            guard alpha > 0.5 else { continue }
+            guard alpha > 0.5 else { clear += 1; continue }
+            let r = Double(pixels[index]) / 255 / alpha
+            let g = Double(pixels[index + 1]) / 255 / alpha
+            let b = Double(pixels[index + 2]) / 255 / alpha
+            chroma += (max(r, g, b) - min(r, g, b)) * alpha
             // Premultiplied: back to the colour itself first.
             func channel(_ value: UInt8) -> Double {
                 let c = min(1, Double(value) / 255 / alpha)
@@ -107,7 +118,7 @@ enum IconBackdrop {
             if lum <= darkEnough { darkWeight += alpha }
         }
         guard weight > 0 else { return nil }
-        return Shade(mean: total / weight, lightShare: light / weight, darkShare: darkWeight / weight)
+        return Shade(mean: total / weight, lightShare: light / weight, darkShare: darkWeight / weight, monochrome: chroma / weight < 0.045, transparent: clear >= side * side / 8)
     }
 }
 

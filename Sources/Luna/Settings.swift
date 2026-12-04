@@ -46,7 +46,6 @@ struct SettingsPanel: View {
     /// column slides its live tab's (Side.swift), and never taken away. Made
     /// again under the row picked (matchedGeometryEffect), it was there at
     /// once while the last one slid down to meet it, and two showed.
-    @State private var whiteAt: Page?
     /// What is typed in Find a setting.
     @State private var query = ""
     @FocusState private var finding: Bool
@@ -86,7 +85,7 @@ struct SettingsPanel: View {
             case .extensions: return "Extensions"
             case .keyboard: return "Keyboard & Mouse"
             case .about: return "About"
-            case .whatsNew: return "What's New"
+            case .whatsNew: return "Luna beta"
             }
         }
         var icon: String {
@@ -194,7 +193,7 @@ struct SettingsPanel: View {
     private var card: some View {
         HStack(spacing: 0) {
             pages
-            Rectangle().fill(Palette.hairline).frame(width: 1)
+            Color.clear.frame(width: 12)
             content
         }
         .frame(width: SettingsPanel.width, height: SettingsPanel.height)
@@ -210,69 +209,36 @@ struct SettingsPanel: View {
 
     private var pages: some View {
         let counts = Dictionary(grouping: hits, by: \.page).mapValues(\.count)
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Settings")
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.top, 12)
             FindField(text: $query, focus: $finding)
-                .padding(.bottom, 10)
-            ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
-                if index > 0 {
-                    Color.clear.frame(height: 2)
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                }
-                ForEach(block) { item in
-                    PageRow(page: item, on: !searching && (whiteAt ?? page) == item,
-                            under: !searching && (whiteAt ?? page) == item,
-                            count: searching ? counts[item] ?? 0 : nil,
-                            dot: item == .whatsNew && newsDot) {
-                        query = ""
-                        page = item
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
+                        if index > 0 { Color.clear.frame(height: 12) }
+                        ForEach(block) { item in
+                            PageRow(page: item, on: !searching && page == item,
+                                    count: searching ? counts[item] ?? 0 : nil,
+                                    dot: item == .whatsNew && newsDot) {
+                                query = ""
+                                withAnimation(Motion.quick) { page = item }
+                            }
+                        }
                     }
-                    .anchorPreference(key: RowSpots.self, value: .bounds) { [item: $0] }
                 }
-            }
-            Spacer(minLength: 0)
-        }
-        .backgroundPreferenceValue(RowSpots.self) { spots in
-            GeometryReader { geo in
-                if let spot = spots[whiteAt ?? page] {
-                    let frame = geo[spot]
-                    Capsule()
-                        .fill(Palette.nested.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
-                        .frame(width: frame.width, height: frame.height)
-                        .offset(x: frame.minX, y: frame.minY)
-                        // Searching, the counts say where to look: no white.
-                        .opacity(searching ? 0 : 1)
-                        .animation(Motion.quick, value: searching)
-                }
+                .padding(.bottom, 12)
             }
         }
-        .onAppear { whiteAt = page }
-        // The white sets off, and on the same glide the words it leaves
-        // dim as the ones it goes to light.
-        .onChange(of: page) { _, page in withAnimation(slide) { whiteAt = page } }
-        .padding(8)
+        .padding(10)
         .frame(width: SettingsPanel.rail, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.frame, in: Rectangle())
+        .lunaSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), Palette.card)
+        .padding(.vertical, 10)
     }
-
-    /// Where each section's row is, for the white to go to.
-    private struct RowSpots: PreferenceKey {
-        static let defaultValue: [Page: Anchor<CGRect>] = [:]
-        static func reduce(value: inout [Page: Anchor<CGRect>], nextValue: () -> [Page: Anchor<CGRect>]) {
-            value.merge(nextValue()) { $1 }
-        }
-    }
-
-    /// The white's move: the tab column's own glide (Motion.glide), so
-    /// the two read as one kind of thing. None with Reduce Motion, and a
-    /// plain ease in Low Power Mode.
-    private var slide: Animation? { Motion.glide }
 
     /// Find a setting: the wash, the glass, ⌘F beside it until something
     /// is typed. Escape empties it, and then lets go.
@@ -349,7 +315,7 @@ struct SettingsPanel: View {
             .padding(.horizontal, 9)
             .frame(height: 28)
             .lunaSurface(Capsule(), Palette.control, depth: .recessed)
-            .overlay { if focus.wrappedValue { Capsule().strokeBorder(Palette.ink.opacity(0.28), lineWidth: 2).allowsHitTesting(false) } }
+            .overlay { if focus.wrappedValue { Capsule().strokeBorder(LunaAccent.blue.opacity(0.65), lineWidth: 2).allowsHitTesting(false) } }
         }
     }
 
@@ -358,7 +324,6 @@ struct SettingsPanel: View {
         let on: Bool
         /// Where the white is, or is going: no grey of the pointer's there,
         /// drawn over it as it comes.
-        let under: Bool
         /// While searching: how many rows of this section match.
         let count: Int?
         /// What's New, until it's opened once after an update.
@@ -372,8 +337,14 @@ struct SettingsPanel: View {
                     LunaPixelIcon(name: page.icon)
                         .frame(height: 14)
                         .frame(width: 16)
-                    Text(page.title)
+                    Text(page == .whatsNew ? "Luna" : page.title)
                         .font(.system(size: 13, weight: on ? .medium : .regular))
+                    if page == .whatsNew {
+                        Text("Beta").font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .lunaSurface(Capsule(), LunaAccent.blue, depth: .badge)
+                    }
                     Spacer(minLength: 0)
                     if dot, count == nil {
                         Circle().fill(on ? Palette.ground : Palette.ink).frame(width: 6, height: 6)
@@ -389,19 +360,14 @@ struct SettingsPanel: View {
                     }
                 }
                 .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink : Palette.muted))
-                .opacity(count == 0 ? 0.4 : 1)
+                .opacity(count == 0 ? 0.6 : 1)
                 .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background {
-                    // The white is the rail's, laid under the rows (pages).
-                    if hovering && !on && !under {
-                        Capsule()
-                            .fill(Palette.hover)
-                    }
-                }
+                .frame(height: 34)
+                .lunaSurface(Capsule(), on ? Palette.nestedHover : (hovering ? Palette.hover : .clear), depth: .recessed)
                 .contentShape(Capsule())
             }
             .buttonStyle(LunaPressStyle())
+            .accessibilityLabel(page.title)
             .accessibilityAddTraits(on ? .isSelected : [])
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
@@ -414,11 +380,11 @@ struct SettingsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if !searching {
-                    Image(systemName: page.icon)
-                        .font(.system(size: 15, weight: .medium))
+                    LunaPixelIcon(name: page.icon)
+                        .frame(width: 16, height: 16)
                         .foregroundStyle(Palette.ink)
                 }
-                Text(searching ? "Settings matching “\(query.trimmingCharacters(in: .whitespaces))”" : page.title)
+                Text(searching ? "Search results" : page.title)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
@@ -493,14 +459,9 @@ struct SettingsPanel: View {
         if let release = news ?? WhatsNew.latest {
             let items = WhatsNew.items(release)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Luna \(release.version)")
+                Text("Luna beta · \(release.version)")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text((release.changes == nil ? "" : WhatsNew.summary(release) + ". ")
-                     + (release.highlights.isEmpty ? "Everything is already set as it should be: try what you like, at your own pace." : "What changed, and nothing to decide."))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.leading, 2)
             if !release.highlights.isEmpty {
@@ -570,7 +531,7 @@ struct SettingsPanel: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
-                        Text("ADVANCED")
+                        Text("Advanced")
                             .font(.system(size: 10.5, weight: .semibold))
                             .tracking(0.5)
                         Text("\(all.filter(shown).count + earlier.count)")
@@ -625,7 +586,7 @@ struct SettingsPanel: View {
 
     private func rows(_ items: [SettingsItem], searched: Bool) -> some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            if index > 0 { Rule() }
+            if index > 0 { Color.clear.frame(height: 2) }
             row(item)
             after(item, searched: searched)
         }
@@ -670,7 +631,7 @@ struct SettingsPanel: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "clock.arrow.circlepath").font(.system(size: 10.5, weight: .medium))
-                        Text("General  ›  Your earlier choices".uppercased())
+                        Text("Earlier choices")
                             .font(.system(size: 10.5, weight: .semibold))
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
@@ -701,7 +662,7 @@ struct SettingsPanel: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: group.icon).font(.system(size: 10.5, weight: .medium))
-                        Text("\(group.page.title)  ›  \(group.title)".uppercased())
+                        Text("\(group.page.title) › \(group.title)")
                             .font(.system(size: 10.5, weight: .semibold))
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
@@ -719,7 +680,7 @@ struct SettingsPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle").font(.system(size: 10.5, weight: .medium))
-                    Text("Always on, nothing to set".uppercased())
+                    Text("Always on")
                         .font(.system(size: 10.5, weight: .semibold))
                         .tracking(0.4)
                 }
@@ -861,15 +822,7 @@ struct SettingsPanel: View {
                 }
             }
         case "mail.webmail":
-            Picker("", selection: $prefs.webmail) {
-                ForEach(Webmail.allCases) { mail in
-                    Text(mail.title).tag(mail)
-                    if mail == .none { Divider() }
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.webmail, options: Webmail.allCases.map { ($0, $0.title) })
         case "mail.default":
             if mailDefault {
                 Image(systemName: "checkmark")
@@ -919,12 +872,7 @@ struct SettingsPanel: View {
         case "downloads.button": Switch(on: $prefs.alwaysShowsDownloads)
         case "downloads.screenshots": ScreenshotsSwitch(prefs: prefs)
         case "downloads.open":
-            Picker("Open Downloads", selection: $prefs.downloadsOpening) {
-                ForEach(DownloadsOpening.allCases) { Text($0.title).tag($0) }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.downloadsOpening, options: DownloadsOpening.allCases.map { ($0, $0.title) })
         default: EmptyView()
         }
     }
@@ -1015,14 +963,7 @@ struct SettingsPanel: View {
     private func tabsControl(_ id: String) -> some View {
         switch id {
         case "tabs.newPlace":
-            Picker("New tab position", selection: $prefs.newTabPlace) {
-                Text("After current").tag(NewTabPlace.next)
-                Text(prefs.sidebar ? "Top" : "Leftmost").tag(NewTabPlace.top)
-                Text(prefs.sidebar ? "Bottom" : "Rightmost").tag(NewTabPlace.end)
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.newTabPlace, options: [(NewTabPlace.next, "After current"), (.top, prefs.sidebar ? "Top" : "Leftmost"), (.end, prefs.sidebar ? "Bottom" : "Rightmost")])
         case "tabs.keepWindow": Switch(on: $prefs.keepWindowAfterLast)
         case "tabs.closeGoesBack": Switch(on: $prefs.closeGoesBack)
         case "home.tiles": Switch(on: $prefs.homeTiles)
@@ -1034,20 +975,11 @@ struct SettingsPanel: View {
             VStack(alignment: .leading, spacing: 7) {
                 Segmented(options: SleepChoice.allCases.map { ($0, $0.title) }, selection: $prefs.sleepChoice, wide: true)
                     .frame(maxWidth: 340)
-                Text(prefs.sleepChoice.detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Palette.muted)
+                .help(prefs.sleepChoice.detail)
             }
         case "tabs.sleep.dim": Switch(on: $prefs.dimsSleepingTabs)
         case "tabs.close.after":
-            Picker("", selection: $prefs.tabLife) {
-                ForEach(TabLife.allCases) { life in
-                    Text(life.title).tag(life)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.tabLife, options: TabLife.allCases.map { ($0, $0.title) })
         case "tabs.shortcuts": Switch(on: $prefs.showsTabShortcuts)
         case "tabs.address":
             Switch(on: Binding(
@@ -1066,25 +998,9 @@ struct SettingsPanel: View {
     private func browsingControl(_ id: String) -> some View {
         switch id {
         case "search.engine":
-            Picker("", selection: $prefs.engine) {
-                ForEach(Engine.allCases) { engine in
-                    Text(engine.title).tag(engine)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.engine, options: Engine.allCases.map { ($0, $0.title) })
         case "search.shift":
-            Picker("", selection: $prefs.shiftEngine) {
-                Text("Off").tag(Engine?.none)
-                Divider()
-                ForEach(Engine.allCases) { engine in
-                    Text(engine.title).tag(Engine?.some(engine))
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.shiftEngine, options: [(Engine?.none, "Off")] + Engine.allCases.map { (Engine?.some($0), $0.title) })
         case "search.suggest": Switch(on: $prefs.engineSuggests)
         case "field.top": Switch(on: $prefs.returnTakesTop)
         case "search.keywords":
@@ -1207,14 +1123,7 @@ struct SettingsPanel: View {
     private func otherControl(_ id: String) -> some View {
         switch id {
         case "links.peek":
-            Picker("Peek at a link", selection: $prefs.peekChoice) {
-                ForEach(PeekChoice.allCases) { choice in
-                    Text(choice.title).tag(choice)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            LunaChoice(selection: $prefs.peekChoice, options: PeekChoice.allCases.map { ($0, $0.title) })
         case "links.peek.stays": Switch(on: $prefs.peekStays)
         case "links.optionSplit": Switch(on: $prefs.optionClickSplits)
         case "split.controls": Switch(on: $prefs.splitControls)
@@ -1513,10 +1422,10 @@ struct SettingsPanel: View {
                 .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
                 .frame(height: 34)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Luna")
+                Text("Luna beta")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text("by Office Commun · version \(Updater.version)")
+                Text("Version \(Updater.version)")
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
@@ -1608,11 +1517,10 @@ struct GroupBlock<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
-                Text(title.uppercased())
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.5)
+                LunaPixelIcon(name: icon)
+                    .frame(width: 12, height: 12)
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(Palette.ink.opacity(0.62))
             .padding(.leading, 2)
@@ -1658,60 +1566,36 @@ struct SettingRow<Control: View>: View {
     var lit = false
     @ViewBuilder let control: () -> Control
 
-    @State private var open = false
+    private var explanation: String {
+        [detail, more ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
                 LunaPixelIcon(name: icon)
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 26, height: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Text(title)
-                            .font(.system(size: 14))
-                            .foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if more != nil {
-                            Button { withAnimation(Motion.quick) { open.toggle() } } label: {
-                                Image(systemName: open ? "info.circle.fill" : "info.circle")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(Palette.muted.opacity(0.8))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(LunaPressStyle())
-                            .help(more ?? "")
-                            .accessibilityLabel("More about \(title)")
-                        }
-                    }
-                    if !detail.isEmpty && (more == nil || open || detail.count <= 85) {
-                        Text(detail)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if open, let more {
-                        Text(more)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 3)
-                            .transition(.opacity)
-                    }
-                }
-                Spacer(minLength: 8)
+                    .frame(width: 16, height: 16)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHint(explanation)
+                Spacer(minLength: 12)
                 if !wide { control().environment(\.settingControlLabel, title) }
             }
             if wide {
                 control()
                     .environment(\.settingControlLabel, title)
-                    .padding(.leading, 38)
+                    .padding(.leading, 28)
             }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 14)
-        .padding(.vertical, 10)
-        .background(lit ? Palette.hover : .clear)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .lunaSurface(RoundedRectangle(cornerRadius: 12, style: .continuous), lit ? Palette.hover : Palette.card)
+        .help(explanation)
     }
 }
 
@@ -1934,7 +1818,7 @@ struct Segmented<Option: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.system(size: 12, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Palette.ink : Palette.muted)
+                        .foregroundStyle(chosen ? Color.white : Palette.muted)
                         .lineLimit(1)
                         .fixedSize(horizontal: !wide, vertical: false)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -1943,7 +1827,7 @@ struct Segmented<Option: Hashable>: View {
                         .background {
                             if chosen {
                                 Capsule()
-                                    .fill(Palette.nestedHover.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
+                                    .fill(LunaAccent.blue.shadow(.inner(color: .black.opacity(0.25), radius: 6, y: 2)))
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
@@ -1981,7 +1865,7 @@ private struct SettingControlLabel: EnvironmentKey {
     static let defaultValue = "Enabled"
 }
 
-private extension EnvironmentValues {
+extension EnvironmentValues {
     var settingControlLabel: String {
         get { self[SettingControlLabel.self] }
         set { self[SettingControlLabel.self] = newValue }
@@ -1996,12 +1880,12 @@ struct Switch: View {
         Button {
             withAnimation(Motion.settle) { on.toggle() }
         } label: {
-            Capsule()
-                .fill((on ? Palette.safe.opacity(0.40) : Palette.nested).shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
-                .frame(width: 36, height: 22)
+            Color.clear
+                .frame(width: 40, height: 24)
+                .lunaSurface(Capsule(), on ? LunaAccent.blue : Palette.nested, depth: .recessed)
                 .overlay(alignment: on ? .trailing : .leading) {
-                    Circle()
-                        .fill(Color.white.shadow(.inner(color: .black.opacity(0.10), radius: 4, y: -2)))
+                    Color.clear.frame(width: 18, height: 18)
+                        .lunaSurface(Circle(), .white, depth: .badge)
                         .padding(3)
                 }
                 .contentShape(Capsule())
@@ -2091,11 +1975,11 @@ struct Pill: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11.5))
-                .foregroundStyle(tint)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(filled ? Palette.actionInk : tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .lunaSurface(Capsule(), hovering ? Palette.nestedHover : Palette.nested, depth: filled ? .action : .recessed)
+                .lunaSurface(Capsule(), filled ? Palette.action : (hovering ? Palette.nestedHover : Palette.nested), depth: filled ? .action : .recessed)
                 .contentShape(Capsule())
         }
         .buttonStyle(LunaPressStyle())

@@ -26,24 +26,22 @@ struct ThemesPage: View {
         VStack(alignment: .leading, spacing: 16) {
             mock
 
-            // A pop-up where the four segments would run off the card. By the preview's width (see
-            // mock): the segments' ideal width counts each as the widest.
-            Group {
-                if width >= 470 {
-                    families.pickerStyle(.segmented)
-                } else {
-                    families.pickerStyle(.menu).fixedSize()
-                }
+            ViewThatFits(in: .horizontal) {
+                Segmented(options: HomeTheme.Family.allCases.map { ($0, $0.title) }, selection: Binding(get: { family }, set: choose), wide: true)
+                LunaChoice(selection: Binding(get: { family }, set: choose), options: HomeTheme.Family.allCases.map { ($0, $0.title) })
             }
 
             switch family {
             case .off:
-                Text("The blank tab stays plain.")
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                EmptyView()
             case .solid:
                 solid
             case .gradient:
                 gradient
+            case .art:
+                grid(HomeTheme.allCases.filter { $0.family == .art }.map { theme in
+                    card(theme.title, on: prefs.homeTheme == theme, preview: preview(theme)) { prefs.homeTheme = theme }
+                })
             case .image:
                 image
             }
@@ -52,13 +50,6 @@ struct ThemesPage: View {
                 sliders
             }
         }
-    }
-
-    private var families: some View {
-        Picker("", selection: Binding(get: { family }, set: choose)) {
-            ForEach(HomeTheme.Family.allCases) { Text($0.title).tag($0) }
-        }
-        .labelsHidden()
     }
 
     // MARK: - the live preview
@@ -76,8 +67,7 @@ struct ThemesPage: View {
                 HomeBackground(theme: prefs.homeTheme, tuning: prefs.homeTuning, image: prefs.homeThemeImage)
             }
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Palette.ground)
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+                .fill(Palette.ground.shadow(.inner(color: .black.opacity(0.30), radius: 6, y: 2)))
                 .overlay(Text("Search or enter address")
                     .font(.system(size: 11)).foregroundStyle(Palette.muted))
                 .frame(width: 220, height: 30)
@@ -91,7 +81,7 @@ struct ThemesPage: View {
                 .onChange(of: box.size.width) { _, now in width = now }
         })
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+
         .accessibilityHidden(true)
     }
 
@@ -152,17 +142,23 @@ struct ThemesPage: View {
                 preview
                     .frame(width: thumb.width, height: thumb.height)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
                     .padding(3)
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2.5))
+                    .lunaSurface(RoundedRectangle(cornerRadius: 13, style: .continuous), on ? Palette.nestedHover : Palette.control)
+                    .overlay(alignment: .bottomTrailing) {
+                        if on {
+                            LunaPixelIcon(name: "checkmark").foregroundStyle(Color.white)
+                                .frame(width: 10, height: 10).padding(7)
+                                .lunaSurface(Circle(), LunaAccent.blue, depth: .badge)
+                                .padding(8)
+                        }
+                    }
                 Text(title)
                     .font(.system(size: 11.5, weight: on ? .medium : .regular))
                     .foregroundStyle(on ? Palette.ink : Palette.muted)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -177,11 +173,15 @@ struct ThemesPage: View {
                     prefs.homeTuning.solid = hex
                     prefs.homeTheme = .solid
                 } label: {
-                    Circle().fill(Color(hex: hex)).frame(width: 24, height: 24)
-                        .overlay(Circle().strokeBorder(prefs.homeTuning.solid == hex && prefs.homeTheme == .solid
-                                                       ? Palette.ink : Palette.hairline, lineWidth: 1.5))
+                    Color.clear.frame(width: 24, height: 24)
+                        .lunaSurface(Circle(), Color(hex: hex), depth: .badge)
+                        .overlay {
+                            if prefs.homeTuning.solid == hex && prefs.homeTheme == .solid {
+                                LunaPixelIcon(name: "checkmark").frame(width: 11, height: 11).foregroundStyle(LunaAccent.blue)
+                            }
+                        }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .accessibilityLabel("Colour \(hex)")
             }
             ColorPicker("Colour", selection: Binding(
@@ -229,7 +229,7 @@ struct ThemesPage: View {
             }
             .frame(width: 176, height: 114)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+
             VStack(alignment: .leading, spacing: 8) {
                 Pill("Choose Image…") {
                     // Cancelled, or not copied: what was there stays.
@@ -246,8 +246,7 @@ struct ThemesPage: View {
                         if prefs.homeTheme == .custom { prefs.homeTheme = .off }
                     }
                 }
-                Text("A copy is kept inside Search.")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
+
             }
         }
     }

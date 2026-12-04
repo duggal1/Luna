@@ -146,7 +146,8 @@ struct LunaPixelIcon: View {
         case "arrow.clockwise": return ["001111000","011001010","110000110","100000111","100000000","100000001","110000011","011001110","001111100"]
         case "sidebar.left", "sidebar.right": return ["111111111","100100001","100100001","100100001","100100001","100100001","100100001","100100001","111111111"]
         case "house", "house.fill": return ["000010000","000111000","001101100","011000110","110000011","010000010","010111010","010101010","011101110"]
-        case "bookmark", "bookmark.fill": return ["011111110","010000010","010000010","010000010","010000010","010000010","010010010","010101010","011000110"]
+        case "bookmark.fill": return ["011111110","011111110","011111110","011111110","011111110","011111110","011111110","011101110","011000110"]
+        case "bookmark": return ["011111110","010000010","010000010","010000010","010000010","010000010","010010010","010101010","011000110"]
         case "magnifyingglass": return ["001110000","010001000","100000100","100000100","100000100","010001000","001110100","000000010","000000001"]
         case "chevron.down": return ["000000000","000000000","100000001","110000011","011000110","001101100","000111000","000010000","000000000"]
         case "chevron.up": return ["000000000","000010000","000111000","001101100","011000110","110000011","100000001","000000000","000000000"]
@@ -158,6 +159,15 @@ struct LunaPixelIcon: View {
         case "lock": return ["000111000","001000100","001000100","011111110","010000010","010010010","010010010","010000010","011111110"]
         case "doc": return ["011111000","010001100","010001010","010001110","010000010","010111010","010000010","010111010","011111110"]
         case "clock": return ["001111100","010000010","100010001","100010001","100011101","100000001","100000001","010000010","001111100"]
+        case "pin", "pin.fill": return ["001111100","000111000","000111000","001111100","011111110","000010000","000010000","000010000","000010000"]
+        case "paintbrush": return ["000000011","000000110","000001100","000011000","000110000","001100000","011000000","111000000","110000000"]
+        case "photo.artframe", "photo": return ["111111111","100000001","100001101","100001101","100100001","101110001","111111001","100000001","111111111"]
+        case "square.on.square", "square.stack": return ["001111111","001000001","111111101","100000101","100000111","100000100","100000100","100000100","111111100"]
+        case "key": return ["011100000","100010000","100010000","011110000","000011000","000001100","000000110","000000011","000000010"]
+        case "keyboard": return ["000000000","111111111","100000001","101010101","100000001","101111101","100000001","111111111","000000000"]
+        case "sparkle", "sparkles": return ["000010000","000010000","000111000","001111100","111111111","001111100","000111000","000010000","000010000"]
+        case "hand.raised": return ["001010100","001010100","001010101","101111101","111111111","111111111","011111110","001111100","001111100"]
+        case "puzzlepiece.extension": return ["001100000","001110000","111111100","100000110","100000011","100000110","111111100","000000000","000000000"]
         case "info.circle": return ["001111100","010010010","100000001","100010001","100010001","100010001","100010001","010000010","001111100"]
         default: return nil
         }
@@ -185,5 +195,67 @@ private struct LunaBitmapShape: Shape {
             }
         }
         return path
+    }
+}
+
+enum LunaAccent {
+    static let blue = Color(red: 0.12, green: 0.42, blue: 0.92)
+}
+
+/// A shared SwiftUI choice control with Luna-owned rows.
+struct LunaChoice<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(Value, String)]
+    @Environment(\.settingControlLabel) private var label
+    @State private var expanded = false
+    @State private var hovering = false
+
+    var body: some View {
+        Button { expanded.toggle() } label: {
+            HStack(spacing: 8) {
+                Text(options.first { $0.0 == selection }?.1 ?? "Select").lineLimit(1)
+                LunaPixelIcon(name: "chevron.down").frame(width: 9, height: 9)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 30)
+            .lunaSurface(Capsule(), hovering ? Palette.nestedHover : Palette.nested, depth: .recessed)
+        }
+        .buttonStyle(LunaPressStyle())
+        .onHover { hovering = $0 }
+        .accessibilityLabel(label)
+        .accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
+        .popover(isPresented: $expanded, arrowEdge: .bottom) {
+            ScrollView {
+                VStack(spacing: 3) {
+                    ForEach(options.indices, id: \.self) { index in
+                        let option = options[index]
+                        Button {
+                            selection = option.0
+                            expanded = false
+                        } label: {
+                            HStack {
+                                Text(option.1).lineLimit(1)
+                                Spacer()
+                                if selection == option.0 {
+                                    LunaPixelIcon(name: "checkmark").frame(width: 10, height: 10)
+                                        .foregroundStyle(LunaAccent.blue)
+                                }
+                            }
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 10)
+                            .frame(height: 34)
+                            .lunaSurface(Capsule(), selection == option.0 ? Palette.nestedHover : Palette.control, depth: .recessed)
+                        }
+                        .buttonStyle(LunaPressStyle())
+                        .accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                    }
+                }.padding(8)
+            }
+            .frame(width: 216, height: min(280, CGFloat(options.count * 37 + 16)))
+            .popoverGround()
+        }
     }
 }

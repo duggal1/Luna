@@ -113,6 +113,12 @@ private struct LunaNativeMenuRows: View {
                         if let image = item.image { Image(nsImage: image).resizable().frame(width: 14, height: 14) }
                         Text(item.title).lineLimit(1)
                         Spacer()
+                        if item.state == .on {
+                            LunaPixelIcon(name: "checkmark").frame(width: 10, height: 10).foregroundStyle(LunaAccent.blue)
+                        }
+                        if !item.keyEquivalent.isEmpty {
+                            Text(item.keyEquivalent).font(.system(size: 11).monospacedDigit()).foregroundStyle(Palette.muted)
+                        }
                     }
                 }
                 .disabled(!item.isEnabled)

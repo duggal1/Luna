@@ -2015,6 +2015,7 @@ private struct SideFoot: View {
                 SpaceButtons(browser: browser, vertical: true)
                 if prefs.usesSpaces && !prefs.showsSpaceButtons { SpaceDot(browser: browser) }
                 if prefs.showsProfileDoor { ProfileBadge(browser: browser) }
+                Door(icon: "gearshape", help: "Settings") { browser.show(InternalPage(.settings)) }
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 8)
@@ -2038,6 +2039,7 @@ private struct SideFoot: View {
                 if !prefs.toolbar { ExtensionSlot(browser: browser, edge: prefs.sidePosition == .right ? .leading : .trailing, room: room, puzzle: !prefs.hidesExtensionsDoor, live: live) }
                 if !prefs.hidesBookmarksDoor { BookmarkDoor(browser: browser, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing) }
                 SpaceButtons(browser: browser, squeezes: true)
+                Door(icon: "gearshape", help: "Settings") { browser.show(InternalPage(.settings)) }
                 // Only while a download is running, and a moment after.
                 FetchDoor(browser: browser, fetches: fetches, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
                 // With a button per space the row is centred under the
@@ -2056,7 +2058,7 @@ private struct SideFoot: View {
 
     /// How many doors the foot has, stacked: what the rows stop short of.
     @MainActor static func doors(_ prefs: Preferences, _ fetches: Fetches, hanging: Bool = false, spaces: Int = 0) -> Int {
-        var kept = spaces  // a button per space (SpaceButtons)
+        var kept = spaces + 1  // settings and space buttons
         if prefs.footPuzzle { kept += 1 }  // the puzzle
         if !prefs.hidesBookmarksDoor { kept += 1 }
         if prefs.usesSpaces && !prefs.showsSpaceButtons { kept += 1 }  // the dot
@@ -2080,7 +2082,7 @@ private struct SideFoot: View {
     /// is 26 points, with 2 between them.
     private var room: Int {
         let door: CGFloat = 26 + 2
-        var kept = SpaceButtons.count(prefs, browser.spaces)  // the spaces' buttons
+        var kept = SpaceButtons.count(prefs, browser.spaces) + (up ? 0 : 1)  // settings and spaces
         if prefs.footPuzzle { kept += 1 }  // the puzzle
         if !prefs.hidesBookmarksDoor { kept += 1 }
         if prefs.usesSpaces && !prefs.showsSpaceButtons { kept += 1 }  // the dot
@@ -2549,7 +2551,7 @@ private struct SideRow: View, Equatable {
                 // The cross takes this place while the pointer is here; the
                 // speaker moves one place in, clear of the cross's reach.
                 .opacity(hovering && !speaker ? 0 : 1)
-                .padding(.trailing, hovering && speaker ? 23 : 0)
+                .padding(.trailing, hovering && speaker ? (canPinFromRow ? 48 : 23) : 0)
             }
         }
         .padding(.trailing, status || peeking ? 7 : 0)
@@ -2560,46 +2562,47 @@ private struct SideRow: View, Equatable {
         // doesn't jump on each row the pointer passes.
         .mask {
             ZStack {
-                Rectangle().opacity(hovering && closable && !editing && !status ? 0 : 1)
+                Rectangle().opacity(hovering && (closable || canPinFromRow) && !editing && !status ? 0 : 1)
                 HStack(spacing: 0) {
                     Rectangle()
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
                         .frame(width: 16)
-                    Color.clear.frame(width: 26)
+                    Color.clear.frame(width: canPinFromRow ? 52 : 26)
                 }
             }
         }
     }
 
+    private var canPinFromRow: Bool { interactive && tab.pin == nil && tab.isWeb && !tab.shy && !tab.bench }
+
     private var rowChrome: some View {
         rowContents.overlay(alignment: .trailing) {
-            if !editing {
-                ZStack {
-                    if hovering && closable {
-                        // A pinned row is put down, not closed (see
-                        // Browser.close), and says so, as Arc's does. A
-                        // grouped tab's cross closes it, as a loose tab's
-                        // does (idea 1412).
-                        Image(systemName: RowCross.symbol(pinned: tab.pin != nil, deletes: prefs.pinCrossDeletes))
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
-                            .frame(width: 15, height: 15)
-                            .background(Palette.ink.opacity(0.07), in: Circle())
-                            .transition(.opacity)
+            if !editing && interactive && hovering {
+                HStack(spacing: 2) {
+                    if canPinFromRow {
+                        Button { browser.pin(tab) } label: {
+                            LunaPixelIcon(name: "pin").frame(width: 11, height: 11)
+                                .frame(width: 24, height: prefs.sideRow)
+                        }
+                        .buttonStyle(LunaPressStyle())
+                        .help("Pin website")
+                        .accessibilityLabel("Pin website")
+                    }
+                    if closable {
+                        Button {
+                            if deletes { browser.deletePin(tab) } else { close() }
+                        } label: {
+                            LunaPixelIcon(name: RowCross.symbol(pinned: tab.pin != nil, deletes: prefs.pinCrossDeletes))
+                                .frame(width: 10, height: 10)
+                                .frame(width: 24, height: prefs.sideRow)
+                        }
+                        .buttonStyle(LunaPressStyle())
+                        .help(deletes ? "Remove pin" : "Close tab")
+                        .accessibilityLabel(deletes ? "Remove pin" : "Close tab")
                     }
                 }
-                .frame(width: 15, height: 15)
-                .overlay {
-                    Color.clear
-                        .frame(width: 30, height: prefs.sideRow)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            guard hovering && closable else { return }
-                            LunaSounds.press()
-                            if deletes { browser.deletePin(tab) } else { close() }
-                        }
-                }
-                .padding(.trailing, 7)
+                .foregroundStyle(Palette.muted)
+                .padding(.trailing, 4)
             }
         }
         .animation(Motion.quick, value: nav.loading)
@@ -2671,6 +2674,9 @@ private struct SideRow: View, Equatable {
                 // Under a pane of Liquid Glass, the glass is its ground.
                 Color.clear
                     .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), liquid ? .clear : greys.wash)
+                    .background {
+                        if !liquid { LunaFrost(withinWindow: true).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)) }
+                    }
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)

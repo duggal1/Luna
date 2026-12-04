@@ -771,6 +771,7 @@ final class Favicons {
 /// icon if there is one, and a letter in a faint square until there is.
 struct Mark: View {
     @Environment(\.greys) private var greys
+    @Environment(\.colorScheme) private var scheme
     let icon: NSImage?
     let letter: String
     var size: CGFloat = 16
@@ -785,7 +786,7 @@ struct Mark: View {
 
     var body: some View {
         Group {
-            if let icon, icon.isTemplate {
+            if let icon, icon.isTemplate || IconBackdrop.shouldTemplate(icon, dark: scheme == .dark) {
                 // One of Search's own pages (InternalPages.swift): its symbol,
                 // in the row's ink, light or dark.
                 Image(nsImage: icon)

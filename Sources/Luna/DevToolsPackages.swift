@@ -721,10 +721,11 @@ struct DevToolsStage: ViewModifier {
             GeometryReader { room in
                 VStack(spacing: 12) {
                     LunaMobileToolbar(browser: browser, device: device)
-                    ScrollView([.vertical, .horizontal]) {
+                    GeometryReader { available in
+                        let scale = device.fit(in: available.size)
                         LunaIPhoneFrame(device: device) { content }
-                            .padding(24)
-                            .frame(minWidth: max(0, room.size.width - 16), alignment: .top)
+                            .scaleEffect(scale)
+                            .frame(width: available.size.width, height: available.size.height)
                     }
                 }
                 .padding(8)

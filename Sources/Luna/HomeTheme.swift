@@ -13,18 +13,20 @@ enum HomeTheme: String, CaseIterable, Identifiable {
     case openRoad, desertHighway, coastalCliffs, mountainLake, riceTerraces
     case northernLights, saturnRise, moonscape, cityAtNight, monsoonForest
     case stickers, solid, gradient, custom
+    case artDaylight, artSunrise, artSunset, artGoldenHour, artNight, artBlueNight, artPurpleNight, artMist
 
     var id: String { rawValue }
 
     /// The groups the Themes page offers, each with its own presets.
     enum Family: String, CaseIterable, Identifiable {
-        case off, solid, gradient, image
+        case off, solid, gradient, art, image
         var id: String { rawValue }
         var title: String {
             switch self {
             case .off: return "Off"
             case .solid: return "Solid colour"
             case .gradient: return "Gradient"
+            case .art: return "Art"
             case .image: return "Image"
             }
         }
@@ -34,6 +36,7 @@ enum HomeTheme: String, CaseIterable, Identifiable {
             case .off: return .off
             case .solid: return .solid
             case .gradient: return .gradient
+            case .art: return .artDaylight
             case .image: return .custom
             }
         }
@@ -47,6 +50,7 @@ enum HomeTheme: String, CaseIterable, Identifiable {
         case .solid: return .solid
         case .gradient: return .gradient
         case .custom: return .image
+        case .artDaylight, .artSunrise, .artSunset, .artGoldenHour, .artNight, .artBlueNight, .artPurpleNight, .artMist: return .art
         }
     }
 
@@ -67,6 +71,14 @@ enum HomeTheme: String, CaseIterable, Identifiable {
         case .solid: return "Solid colour"
         case .gradient: return "Gradient"
         case .custom: return "Image"
+        case .artDaylight: return "Daylight"
+        case .artSunrise: return "Sunrise"
+        case .artSunset: return "Sunset"
+        case .artGoldenHour: return "Golden hour"
+        case .artNight: return "Night"
+        case .artBlueNight: return "Blue night"
+        case .artPurpleNight: return "Purple night"
+        case .artMist: return "Mist"
         }
     }
 
@@ -334,7 +346,19 @@ struct HomeBackground: View {
                         Palette.ground.opacity(1 - shown.intensity)
                     }
                 default:
-                    if let made = HomeRender.image(theme, shown, size: drawn(box.size),
+                    if theme.family == .art {
+                        if let artwork = LunaHomeArt.image(theme, size: drawn(box.size), scale: pixels(box.size)) {
+                            Image(nsImage: artwork)
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: box.size.width, height: box.size.height)
+                                .clipped()
+                            Palette.ground.opacity(1 - shown.intensity)
+                        } else {
+                            Text("Artwork unavailable").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        }
+                    } else if let made = HomeRender.image(theme, shown, size: drawn(box.size),
                                                    dark: scheme == .dark, scale: pixels(box.size)) {
                         Image(nsImage: made)
                             .resizable()
