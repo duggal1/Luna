@@ -1,0 +1,30 @@
+name: Agent cursor
+on:
+  pull_request:
+    paths:
+      - 'Sources/Search/AgentCursor.swift'
+      - 'Sources/Search/FinrowCursorPaths.swift'
+      - 'Sources/Search/PageHands.swift'
+      - 'Sources/Search/AgentControl.swift'
+      - 'Sources/Search/Stage.swift'
+      - 'Tests/SearchTests/AgentCursorTests.swift'
+      - '.github/workflows/agent-cursor.yml'
+permissions:
+  contents: read
+jobs:
+  native-cursor:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify cursor geometry and render all modes
+        run: |
+          mkdir -p "$RUNNER_TEMP/luna-cursors"
+          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-cursors" swift test --filter AgentCursorTests
+      - name: Upload cursor appearance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: luna-cursor-appearance
+          path: ${{ runner.temp }}/luna-cursors
+          if-no-files-found: warn

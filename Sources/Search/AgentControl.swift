@@ -1103,6 +1103,7 @@ final class AgentControl: ObservableObject {
 
     /// The dot goes to the tab it is working in now, and off the one before.
     private func work(on tab: Tab?, _ session: AgentSession) {
+        if session.workingOn !== tab || tab == nil { AgentCursor.shared.hide() }
         if let before = session.workingOn, before !== tab { before.agentWorking = false }
         session.workingOn = tab
         if let tab, !tab.agentWorking { tab.agentWorking = true }
@@ -1191,6 +1192,7 @@ final class AgentControl: ObservableObject {
             return
         }
         do {
+            if ["open", "go", "refresh", "back", "forward", "close"].contains(verb) { AgentCursor.shared.hide() }
             switch verb {
             case "status":
                 answer(["allowed": true, "seesTabs": session.consent.seesTabs, "client": session.client])
@@ -1379,7 +1381,7 @@ final class AgentControl: ObservableObject {
                 done(.failure(AgentRefusal(code: "page", message: error.localizedDescription)))
             case .success(let value):
                 guard let text = value as? String, let data = text.data(using: .utf8),
-                      let out = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                      var out = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                     done(.failure(AgentRefusal(code: "page", message: "The page gave nothing back")))
                     return
                 }
@@ -1388,6 +1390,11 @@ final class AgentControl: ObservableObject {
                     done(.failure(AgentRefusal(code: code, message: out["message"] as? String ?? "",
                                                hint: stale ? "Call read_page again." : "")))
                 } else {
+                    let at = out.removeValue(forKey: "_agentCursor") as? [Double]
+                    let style = out.removeValue(forKey: "_agentCursorStyle") as? String
+                    if let at, session.own.contains(tab.id), session.workingOn === tab {
+                        AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: style))
+                    }
                     done(.success(out))
                 }
             }
@@ -1726,7 +1733,16 @@ final class AgentControl: ObservableObject {
             case .success(let seen):
                 guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
                 let since = Date()
-                guard let at = seen["at"] as? [Double], PageHands.click(tab.web, at: at) else {
+                guard let at = seen["at"] as? [Double] else {
+                    answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
+                    return
+                }
+                let web = tab.web
+                guard PageHands.click(web, at: at, onDown: {
+                    if session.own.contains(tab.id) {
+                        AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: seen["_agentClickStyle"] as? String), clicked: true)
+                    }
+                }) else {
                     answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
                     return
                 }
@@ -1799,6 +1815,7 @@ final class AgentControl: ObservableObject {
             return
         }
         let tab = try self.tab(request, session, browser, .drive)
+        AgentCursor.shared.hide()
         let dy = request["dy"] as? Double ?? 0
         let dx = request["dx"] as? Double ?? 0
         page(tab, session, PageScripts.scroll(dx: dx, dy: dy, to: request["to"] as? String)) { result in
