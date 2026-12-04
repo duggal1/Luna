@@ -129,7 +129,7 @@ final class AgentCursorOverlay: NSView {
         glyph.style = style
         glyph.glow = glow
         tap.layer?.shadowRadius = glow.radius
-        tap.layer?.shadowOpacity = Float(glow.opacity)
+        tap.layer?.shadowOpacity = Swift.Float(glow.opacity)
     }
 
     func reveal(at local: NSPoint, mode: AgentPointerMode, clicked: Bool, expired: @escaping () -> Void) {

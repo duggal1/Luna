@@ -1959,6 +1959,9 @@ final class Preferences: ObservableObject {
     /// bool as launch reads them: any line, or none, is off, and that is
     /// written back.
     func reread() {
+        take(\.agentCursorStyle, "agents.cursor.style", store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)), or: .finrow)
+        take(\.agentCursorGlow, "agents.cursor.glow", store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)), or: .soft)
+        take(\.agentCursorVisible, "agents.cursor.visible", store.object(forKey: "agents.cursor.visible") as? Bool, or: true)
         take(\.look, "look", store.string(forKey: "look").flatMap(Look.init), or: .system)
         take(\.homeTheme, "home.theme", store.string(forKey: "home.theme").flatMap(HomeTheme.stored), or: .off)
         take(\.homeThemeImage, store.string(forKey: "home.theme.image"))

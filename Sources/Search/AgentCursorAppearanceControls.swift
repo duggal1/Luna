@@ -119,7 +119,7 @@ struct AgentCursorAppearanceControls: View {
                     .foregroundStyle(selected ? Palette.ground : Palette.ink)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 27)
-                    .background(selected ? Palette.ink : (hover ? Palette.hover : .clear), in: Capsule())
+                    .background(selected ? Palette.ink : (hover ? Palette.wash : .clear), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
