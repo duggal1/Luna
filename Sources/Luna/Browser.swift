@@ -5256,7 +5256,9 @@ final class Browser: NSObject, ObservableObject {
         typed = ""
     }
 
-    func newTab(forceNew: Bool = false) {
+    func newTab() { newTab(forceNew: false) }
+
+    func newTab(forceNew: Bool) {
         if websitePopup {
             if active?.shy == true { tabDestination.newShyTab(forceNew: forceNew) } else { tabDestination.newTab(forceNew: forceNew) }
             return
@@ -5512,12 +5514,17 @@ final class Browser: NSObject, ObservableObject {
     /// An intentional hold clears ordinary tabs in this window, never
     /// escalates to closing the window or removing saved pins. A discrete
     /// key press retains the normal Close Tab semantics.
+    func keyboardCloseTab() {
+        LunaSounds.press()
+        closeFront()
+    }
+
     func keyboardRepeatClose() {
         guard !shut, let tab = active, tab.pin == nil, !tab.bench, !tab.agent,
               !(tabs.count == 1 && tab.isBlank) else { return }
         if launching { dismiss(); return }
-        LunaSounds.press()
-        closeFront()
+        clearTabSelection()
+        keyboardCloseTab()
     }
 
     func closeFront() {
@@ -7382,7 +7389,9 @@ final class Browser: NSObject, ObservableObject {
 
     /// ⌘⇧N. A tab that keeps nothing — its own cookies, its own sign-ins, no
     /// history, and no place in tomorrow's session.
-    func newShyTab(forceNew: Bool = false) {
+    func newShyTab() { newShyTab(forceNew: false) }
+
+    func newShyTab(forceNew: Bool) {
         if websitePopup { tabDestination.newShyTab(forceNew: forceNew); return }
         // With every window closed, ⇧⌘N brings the closed window back, and a
         // window that held nothing but an empty tab came back with it beside

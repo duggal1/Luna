@@ -24,6 +24,25 @@ final class LunaHeldTabKeysTests: XCTestCase {
         XCTAssertTrue(gate.accept(action: .new, owner: other, keyCode: 17, repeated: true, now: 2.2))
     }
 
+    func testReleaseInvalidatesRepeatAndOtherKeysDoNot() {
+        let object = NSObject()
+        let owner = ObjectIdentifier(object)
+        var gate = LunaHeldTabKeys()
+        XCTAssertTrue(gate.accept(action: .new, owner: owner, keyCode: 17, repeated: false, now: 1))
+        gate.release(keyCode: 3)
+        XCTAssertTrue(gate.accept(action: .new, owner: owner, keyCode: 17, repeated: true, now: 1.2))
+        gate.release(keyCode: 17)
+        XCTAssertFalse(gate.accept(action: .new, owner: owner, keyCode: 17, repeated: true, now: 1.4))
+    }
+
+    func testAddedShortcutsDoNotConflictWithOtherDefaults() {
+        for id in ["tabs.duplicate", "tabs.rename", "tabs.pin"] {
+            let key = Command.named(id)?.baseKey
+            XCTAssertNotNil(key)
+            XCTAssertEqual(Command.all.filter { $0.baseKey == key }.map(\.id), [id])
+        }
+    }
+
     func testKeyboardCreatesDistinctBlankTabsAndHeldCloseStopsAtOne() {
         _ = NSApplication.shared
         let browser = Browser(record: WindowRecord())

@@ -226,7 +226,7 @@ struct Command: Identifiable {
         Command("file.reopen", "Reopen Closed Tab", .file, KeyCombo("t", shift: true)) { $0.reopen() },
         Command("file.openAddress", "Open Address…", .file, KeyCombo("l")) { $0.edit() },
         Command("file.openFile", "Open File…", .file, KeyCombo("o")) { $0.openFile() },
-        Command("file.closeTab", "Close Tab", .file, KeyCombo("w")) { $0.closeFront() },
+        Command("file.closeTab", "Close Tab", .file, KeyCombo("w")) { $0.keyboardCloseTab() },
         Command("file.closeWindow", "Close Window", .file, KeyCombo("w", shift: true)) { $0.closeWindow() },
         Command("file.import", "Bring Things Over…", .file, nil) { $0.bringingIn = "" },
         Command("file.exportSpaces", "Export Spaces…", .file, nil) { $0.exportSpaces() },
@@ -323,7 +323,7 @@ struct Command: Identifiable {
         // No key until you give one: either unpins a pinned tab, as ⌥⌘N
         // takes away the split it made. With the rows off every pin is a
         // square, and so is the row's.
-        Command("tabs.pin", "Pin Tab", .tabs, nil) { browser in
+        Command("tabs.pin", "Pin Tab", .tabs, KeyCombo("p", shift: true, option: true)) { browser in
             guard let tab = browser.active else { return }
             if tab.pin != nil { browser.unpin(tab) } else if tab.isWeb { browser.pin(tab) }
         },
@@ -331,10 +331,10 @@ struct Command: Identifiable {
             guard let tab = browser.active else { return }
             if tab.pin != nil { browser.unpin(tab) } else if tab.isWeb { browser.pin(tab, listed: browser.prefs.showsPinRows) }
         },
-        Command("tabs.rename", "Rename Tab", .tabs, nil) { browser in
+        Command("tabs.rename", "Rename Tab", .tabs, KeyCombo("r", shift: true, option: true)) { browser in
             if let tab = browser.active { browser.beginTabRename(tab) }
         },
-        Command("tabs.duplicate", "Duplicate Tab", .tabs, nil) { $0.duplicate() },
+        Command("tabs.duplicate", "Duplicate Tab", .tabs, KeyCombo("t", option: true)) { $0.duplicate() },
         Command("tabs.copyAddress", "Copy Address", .tabs, KeyCombo("c", shift: true)) { $0.copyAddress() },
         Command("tabs.copyMarkdown", "Copy as Markdown Link", .tabs, nil) { $0.copyMarkdownLink() },
         Command("tabs.pasteAndGo", "Paste and Go", .tabs, KeyCombo("v", shift: true)) { $0.pasteAndGo() },

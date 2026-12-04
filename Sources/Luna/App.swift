@@ -124,7 +124,7 @@ struct SearchApp: App {
                 Button("Export Spaces…") { browser.exportSpaces() }
                     .shortcut("file.exportSpaces")
                 Divider()
-                Button("Close Tab") { browser.closeFront() }
+                Button("Close Tab") { browser.keyboardCloseTab() }
                     .shortcut("file.closeTab")
                 Button("Close Window") { browser.closeWindow() }
                     .shortcut("file.closeWindow")
@@ -1653,7 +1653,11 @@ struct ContentView: View {
     private func watchKeys() {
         let id = ObjectIdentifier(browser)
         if let old = ContentView.monitors[id] { NSEvent.removeMonitor(old) }
-        ContentView.monitors[id] = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
+        ContentView.monitors[id] = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
+            if event.type == .keyUp {
+                Self.heldTabKeys.release(keyCode: event.keyCode)
+                return event
+            }
             if event.type != .keyDown, event.type != .flagsChanged {
                 // A click in this window means a close is no longer the last
                 // thing done (Browser.lastClose). On the way down, so the
@@ -1687,6 +1691,7 @@ struct ContentView: View {
             if event.window is LauncherPanel { return event }
             guard mine(event) else { return event }
             guard event.type == .keyDown else {
+                Self.heldTabKeys.reset()
                 // ⌃ with the tab numbers on it (Settings › Spaces & Pins) is
                 // also the switcher's: its cards are up, not the numbers.
                 let held = browser.prefs.showsTabShortcuts && KeyCombo.holdsTabNumbers(event.modifierFlags)
@@ -1711,16 +1716,7 @@ struct ContentView: View {
             // is the page's, which lets the pointer go on it, ahead of the
             // find bar, the field, or a full screen's Esc twice.
             if PointerLock.shared.escape(event) { return event }
-            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.mobilePreview") {
-                if !event.isARepeat { browser.toggleMobilePreview() }; return nil
-            }
-            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.fold") {
-                if !event.isARepeat { browser.toggleFold(forceVisibility: true) }; return nil
-            }
-            if let combo = KeyCombo(event: event) {
-                if combo == ShortcutStore.shared.key(for: "tabs.next") { browser.step(1); return nil }
-                if combo == ShortcutStore.shared.key(for: "tabs.previous") { browser.step(-1); return nil }
-            }
+
             if DevToolsPackages.keyDown(event, in: browser) { return nil }
             // Escape on a page filling the screen is WebKit's, which leaves
             // on the first one, as Safari does. Its window isn't a browser's,
@@ -1965,10 +1961,17 @@ struct ContentView: View {
               LittleWindow.owning(event.window) == nil, !(event.window is LauncherPanel),
               !browser.isPopup, !ShortcutStore.shared.recording,
               !browser.welcoming, browser.asking == nil,
-              let combo = KeyCombo(event: event),
-              let action = LunaHeldTabKeys.Action.allCases.first(where: {
-                  ShortcutStore.shared.key(for: $0.rawValue) == combo
-              }) else { return false }
+              let combo = KeyCombo(event: event) else { return false }
+        let oneShot = ["view.fold", "view.mobilePreview", "tabs.duplicate", "tabs.rename", "tabs.pin"]
+        if let id = oneShot.first(where: { ShortcutStore.shared.key(for: $0) == combo }) {
+            if !event.isARepeat { Command.named(id)?.run(browser) }
+            return true
+        }
+        if combo == ShortcutStore.shared.key(for: "tabs.next") { browser.step(1); return true }
+        if combo == ShortcutStore.shared.key(for: "tabs.previous") { browser.step(-1); return true }
+        guard let action = LunaHeldTabKeys.Action.allCases.first(where: {
+            ShortcutStore.shared.key(for: $0.rawValue) == combo
+        }) else { if !event.isARepeat { Self.heldTabKeys.reset() }; return false }
         let accepted = Self.heldTabKeys.accept(action: action, owner: ObjectIdentifier(browser),
             keyCode: event.keyCode, repeated: event.isARepeat, now: event.timestamp)
         guard accepted else { return true }
@@ -1976,7 +1979,7 @@ struct ContentView: View {
         switch action {
         case .new: browser.keyboardNewTab()
         case .close:
-            if event.isARepeat { browser.keyboardRepeatClose() } else { browser.closeFront() }
+            if event.isARepeat { browser.keyboardRepeatClose() } else { browser.keyboardCloseTab() }
         case .reopen: browser.reopen()
         }
         return true
@@ -2332,9 +2335,7 @@ struct ContentView: View {
 
         switch key {
         case "t" where !shifted:
-            // Held down, the field stays as the press left it: its repeats
-            // would put it away and raise it again, over and over.
-            browser.keyboardNewTab()
+            if !event.isARepeat { browser.keyboardNewTab() }
         case "t" where shifted:
             browser.reopen()
         case "c" where shifted:
@@ -2438,7 +2439,7 @@ struct ContentView: View {
         case "0":
             browser.resetZoom()
         case "w" where !shifted:
-            if !event.isARepeat { browser.closeFront() }
+            if !event.isARepeat { browser.keyboardCloseTab() }
         case "w" where shifted:
             if !event.isARepeat { browser.closeWindow() }
         case "l" where !shifted:

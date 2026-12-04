@@ -15,6 +15,17 @@ struct LunaHeldTabKeys {
     private var last: TimeInterval = 0
     static let minimumInterval: TimeInterval = 0.12
 
+    mutating func reset() {
+        owner = nil
+        keyCode = nil
+        action = nil
+        last = 0
+    }
+
+    mutating func release(keyCode: UInt16) {
+        if self.keyCode == keyCode { reset() }
+    }
+
     mutating func accept(action: Action, owner: ObjectIdentifier, keyCode: UInt16,
                          repeated: Bool, now: TimeInterval) -> Bool {
         if !repeated {
