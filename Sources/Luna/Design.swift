@@ -935,7 +935,7 @@ private struct LunaSurface<S: Shape>: ViewModifier {
                 shape.fill(color.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.72 : 0.40), radius: 12, x: 0, y: 4)))
             } else {
                 let dark = scheme == .dark
-                let lighting = lighting(dark: dark)
+                let lighting = self.lighting(dark: dark)
                 shape.fill(color.shadow(.inner(color: lighting.top, radius: lighting.topRadius, x: 0, y: 2)).shadow(.inner(color: lighting.bottom, radius: lighting.bottomRadius, x: 0, y: lighting.bottomOffset)))
             }
         }
