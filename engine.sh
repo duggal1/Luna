@@ -1,6 +1,6 @@
 #!/bin/bash
 # engine.sh — builds the AI add-on's engine: the small program that runs the
-# model for "On this Mac" (see Engine/search-ai-engine.cpp and AIEngine.swift).
+# model for "On this Mac" (see Engine/luna-ai-engine.cpp and AIEngine.swift).
 #
 #   ./engine.sh            both: arm64 (Metal) and x86_64 (CPU)
 #   ./engine.sh arm64      one of them
@@ -70,7 +70,7 @@ build() {
   local exe="$OUT/search-ai-engine-$arch"
   clang++ -std=c++17 -O2 -arch "$arch" -mmacosx-version-min=14.0 \
     -I"$SRC/include" -I"$SRC/ggml/include" -I"$SRC/vendor" \
-    Engine/search-ai-engine.cpp -o "$exe" -Wl,-dead_strip \
+    Engine/luna-ai-engine.cpp -o "$exe" -Wl,-dead_strip \
     -Wl,-sectcreate,__TEXT,__info_plist,Engine/Info.plist \
     "${libs[@]}" "${frameworks[@]}"
   strip -x "$exe"

@@ -7,8 +7,8 @@ import SystemConfiguration
 // THE DECISION (17 Nov 2026): a folder, not iCloud's own APIs.
 //   - CloudKit and NSUbiquitousKeyValueStore need an iCloud container and
 //     the com.apple.developer.icloud-* / ubiquity-kvstore entitlements, tied
-//     to a provisioning profile. Search.entitlements has none of them (only
-//     camera, microphone, location and contacts); Search.passkeys.entitlements
+//     to a provisioning profile. Luna.entitlements has none of them (only
+//     camera, microphone, location and contacts); Luna.passkeys.entitlements
 //     adds only the web-browser passkey entitlement and its identifiers; and
 //     build.sh signs a Developer ID build with one or the other. Taking that
 //     route means a new Apple container, a new profile in every build and a

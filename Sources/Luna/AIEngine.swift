@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 // "On this Mac": the model runs here, in a small program of its own (the
-// engine, Engine/search-ai-engine.cpp), and nothing about the page leaves
+// engine, Engine/luna-ai-engine.cpp), and nothing about the page leaves
 // the Mac. Neither the engine nor the model is in Search — a browser of a
 // few megabytes stays one — they are downloaded when you turn this on: the
 // engine as the signed feed offers it (Updater), the model from the one

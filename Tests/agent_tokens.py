@@ -3,7 +3,7 @@
 
 Build first (`./build.sh`), then `python3 Tests/agent_tokens.py [--json FILE]`.
 A hidden probe Search in a world of its own (SEARCH_PROBE, as
-Tests/agent_control.py starts it), spoken to through ./search-mcp as a coding
+Tests/agent_control.py starts it), spoken to through ./luna-mcp as a coding
 agent would, on the four pages of Tests/agent_pages.py: an article to read, a
 form to fill and send, a link to find in a list of results, and a page drawn
 by its own script. Each task is done twice where it can be: the way the
@@ -39,7 +39,7 @@ import subprocess  # noqa: E402
 
 class Client:
     def __init__(self):
-        self.p = subprocess.Popen([str(ROOT / "search-mcp"), "--world", sv.W], stdin=subprocess.PIPE,
+        self.p = subprocess.Popen([str(ROOT / "luna-mcp"), "--world", sv.W], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                   start_new_session=True)
         self.n = 0

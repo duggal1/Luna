@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Search",
+    name: "Luna",
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "Search", targets: ["Search"]),
@@ -15,7 +15,7 @@ let package = Package(
         // What Search and a developer tools package say to each other.
         .target(
             name: "SearchPluginAPI",
-            path: "Sources/SearchPluginAPI",
+            path: "Sources/LunaPluginAPI",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
@@ -39,7 +39,7 @@ let package = Package(
         .executableTarget(
             name: "Search",
             dependencies: ["SearchPluginAPI"],
-            path: "Sources/Search",
+            path: "Sources/Luna",
             // Same reasoning as the canvas app next door: the whole interface is
             // main-thread by nature, and Swift 6's strict isolation buys nothing
             // here but ceremony.
@@ -54,7 +54,7 @@ let package = Package(
         .testTarget(
             name: "SearchTests",
             dependencies: ["Search", "NoWindows"],
-            path: "Tests/SearchTests",
+            path: "Tests/LunaTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

@@ -16,7 +16,7 @@ final class FollowFileTests: XCTestCase {
     /// for the reviewer, so the test names every one.
     func testOnlyTheLookAndLayoutAreReadAgain() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/Search/Prefs.swift")
+            .deletingLastPathComponent().appendingPathComponent("Sources/Luna/Prefs.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let start = try XCTUnwrap(source.range(of: "func reread()"))
         let end = try XCTUnwrap(source.range(of: "func take<", range: start.upperBound..<source.endIndex))
