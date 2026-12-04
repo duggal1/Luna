@@ -1363,7 +1363,7 @@ final class AgentControl: ObservableObject {
                         "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
                         "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid())])
             case "tabs":
-                tabs(session, browser, answer)
+                tabs(session, answer)
             case "open":
                 guard Store.agentWorker else { throw AgentRefusal(code: "worker_required", message: "Background browser is required") }
                 guard let url = AgentRules.address(request["url"] as? String ?? "") else { throw Self.badAddress }
