@@ -39,6 +39,18 @@ class UXContract(unittest.TestCase):
                 self.assertNotIn(".strokeBorder(", body)
                 self.assertNotIn(".shadow(color:", body)
 
+    def test_part_one_chrome(self):
+        src = ROOT / "Sources" / "Luna"
+        settings = (src / "Settings.swift").read_text()
+        row = settings.split("struct SettingRow<Control: View>: View {", 1)[1].split("\n}", 1)[0]
+        self.assertNotIn("Text(detail)", row)
+        self.assertIn(".accessibilityHint(explanation)", row)
+        self.assertIn("on ? LunaAccent.blue", settings)
+        self.assertIn("LunaChoice(selection:", settings)
+        self.assertIn("device.fit(in: available.size)", (src / "DevToolsPackages.swift").read_text())
+        self.assertIn("browser.pin(tab)", (src / "Side.swift").read_text())
+        self.assertIn("LunaHomeArt.image", (src / "HomeTheme.swift").read_text())
+
     def test_integration_contract(self):
         src = ROOT / "Sources" / "Luna"
         interaction = (src / "LunaInteraction.swift").read_text()
