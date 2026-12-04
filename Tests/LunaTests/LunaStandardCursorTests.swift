@@ -1,6 +1,6 @@
 import XCTest
 import AppKit
-@testable import Luna
+@testable import Search
 
 @MainActor
 final class LunaStandardCursorTests: XCTestCase {
