@@ -36,7 +36,7 @@ final class AgentCursorTests: XCTestCase {
         defer { for (key, value) in saved { Store.settings.set(value, forKey: key) } }
         keys.forEach(Store.settings.removeObject(forKey:))
         let prefs = Preferences()
-        XCTAssertEqual(prefs.agentCursorStyle, .finrow)
+        XCTAssertEqual(prefs.agentCursorStyle, .standard)
         XCTAssertEqual(prefs.agentCursorGlow, .soft)
         XCTAssertTrue(prefs.agentCursorVisible)
         XCTAssertTrue(keys.allSatisfy { Store.settings.object(forKey: $0) == nil })
@@ -49,7 +49,7 @@ final class AgentCursorTests: XCTestCase {
         XCTAssertFalse(read.agentCursorVisible)
         Store.settings.set("unknown", forKey: keys[0])
         Store.settings.set("unknown", forKey: keys[1])
-        XCTAssertEqual(Preferences().agentCursorStyle, .finrow)
+        XCTAssertEqual(Preferences().agentCursorStyle, .standard)
         XCTAssertEqual(Preferences().agentCursorGlow, .soft)
         XCTAssertTrue(SettingsIndex.find("agent cursor").contains { $0.id == "agents.cursor" })
     }

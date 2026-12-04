@@ -47,7 +47,7 @@ private struct LunaPointerRegion: NSViewRepresentable {
     func makeNSView(context: Context) -> Region { Region() }
     func updateNSView(_ view: Region, context: Context) {}
     final class Region: NSView {
-        override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: LunaStandardCursor.cursor(.hand)) }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }

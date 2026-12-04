@@ -189,7 +189,7 @@ final class AgentCursorGlyph: NSView {
     static let side: CGFloat = 82
     static let anchor: CGFloat = 25
     var mode = AgentPointerMode.arrow { didSet { if oldValue != mode { needsDisplay = true } } }
-    var style = AgentCursorStyle.finrow { didSet { if oldValue != style { needsDisplay = true } } }
+    var style = AgentCursorStyle.standard { didSet { if oldValue != style { needsDisplay = true } } }
     var glow = AgentCursorGlow.soft { didSet { if oldValue != glow { needsDisplay = true } } }
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -217,7 +217,7 @@ final class AgentCursorGlyph: NSView {
                 + (mode == .arrow ? [] : [CursorReferenceArt.Layer(path: FinrowCursorPaths.fingers, fill: nil, stroke: dark ? 0x60A5FA : 0x2563EB, width: 0.75)])
             : reference
         guard let first = layers.first else { return }
-        let scale: CGFloat = style == .finrow ? mode.scale : 0.72
+        let scale: CGFloat = style == .standard ? 0.48 : (style == .finrow ? mode.scale : 0.72)
         let hotspot = style == .finrow ? mode.hotspot : mode.referenceHotspot(style: style)
         let origin = CGPoint(x: Self.anchor - hotspot.x * scale, y: Self.anchor - hotspot.y * scale)
         let silhouette = first.path.boundingBoxOfPath

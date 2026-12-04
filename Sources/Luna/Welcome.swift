@@ -93,7 +93,9 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Plate(size: 56)
+            LunaMetallicWelcomeMark()
+                .frame(width: 132, height: 144)
+                .accessibilityHidden(true)
             VStack(spacing: 10) {
                 Text("Luna")
                     .font(.system(size: 34, weight: .medium))
