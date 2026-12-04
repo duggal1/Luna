@@ -146,7 +146,8 @@ struct LunaPixelIcon: View {
         case "arrow.clockwise": return ["001111000","011001010","110000110","100000111","100000000","100000001","110000011","011001110","001111100"]
         case "sidebar.left", "sidebar.right": return ["111111111","100100001","100100001","100100001","100100001","100100001","100100001","100100001","111111111"]
         case "house", "house.fill": return ["000010000","000111000","001101100","011000110","110000011","010000010","010111010","010101010","011101110"]
-        case "bookmark", "bookmark.fill": return ["011111110","010000010","010000010","010000010","010000010","010000010","010010010","010101010","011000110"]
+        case "bookmark.fill": return ["011111110","011111110","011111110","011111110","011111110","011111110","011111110","011101110","011000110"]
+        case "bookmark": return ["011111110","010000010","010000010","010000010","010000010","010000010","010010010","010101010","011000110"]
         case "magnifyingglass": return ["001110000","010001000","100000100","100000100","100000100","010001000","001110100","000000010","000000001"]
         case "chevron.down": return ["000000000","000000000","100000001","110000011","011000110","001101100","000111000","000010000","000000000"]
         case "chevron.up": return ["000000000","000010000","000111000","001101100","011000110","110000011","100000001","000000000","000000000"]
@@ -205,6 +206,7 @@ enum LunaAccent {
 struct LunaChoice<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
+    @Environment(\.settingControlLabel) private var label
     @State private var expanded = false
     @State private var hovering = false
 
@@ -222,6 +224,7 @@ struct LunaChoice<Value: Hashable>: View {
         }
         .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
+        .accessibilityLabel(label)
         .accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
         .popover(isPresented: $expanded, arrowEdge: .bottom) {
             ScrollView {
