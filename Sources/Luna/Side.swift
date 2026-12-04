@@ -2551,7 +2551,7 @@ private struct SideRow: View, Equatable {
                 // The cross takes this place while the pointer is here; the
                 // speaker moves one place in, clear of the cross's reach.
                 .opacity(hovering && !speaker ? 0 : 1)
-                .padding(.trailing, hovering && speaker ? 23 : 0)
+                .padding(.trailing, hovering && speaker ? (canPinFromRow ? 48 : 23) : 0)
             }
         }
         .padding(.trailing, status || peeking ? 7 : 0)
@@ -2562,7 +2562,7 @@ private struct SideRow: View, Equatable {
         // doesn't jump on each row the pointer passes.
         .mask {
             ZStack {
-                Rectangle().opacity(hovering && closable && !editing && !status ? 0 : 1)
+                Rectangle().opacity(hovering && (closable || canPinFromRow) && !editing && !status ? 0 : 1)
                 HStack(spacing: 0) {
                     Rectangle()
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
@@ -2674,6 +2674,9 @@ private struct SideRow: View, Equatable {
                 // Under a pane of Liquid Glass, the glass is its ground.
                 Color.clear
                     .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), liquid ? .clear : greys.wash)
+                    .background {
+                        if !liquid { LunaFrost(withinWindow: true).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)) }
+                    }
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)
