@@ -248,7 +248,7 @@ struct Command: Identifiable {
         Command("edit.copyCleanLink", "Copy Clean Link", .edit, KeyCombo("c", shift: true, option: true)) { $0.copyCleanLink() },
 
         Command("view.sidebar", "Show Tabs in Sidebar", .view, KeyCombo("s", shift: true)) { $0.toggleSidebar() },
-        Command("view.fold", "Toggle Sidebar or Tab Bar", .view, KeyCombo("b")) { $0.toggleFold() },
+        Command("view.fold", "Toggle Sidebar or Tab Bar", .view, KeyCombo("b")) { $0.toggleFold(forceVisibility: true) },
         // Every tab group of the space at once, as Arc's folders (⌥⌘[ and ⌥⌘],
         // beside ⌘[ and ⌘], which go back and forward).
         Command("view.foldGroups", "Fold All Groups", .view, KeyCombo("[", option: true)) { $0.foldAllGroups(true) },
@@ -271,12 +271,8 @@ struct Command: Identifiable {
         Command("view.zoomIn", "Zoom In", .view, KeyCombo("+")) { $0.zoom(by: 1.1) },
         Command("view.zoomOut", "Zoom Out", .view, KeyCombo("-")) { $0.zoom(by: 1 / 1.1) },
         Command("view.actualSize", "Actual Size", .view, KeyCombo("0")) { $0.resetZoom() },
-        Command("view.inspector", "Mobile Preview", .view, KeyCombo("i", option: true)) { browser in
-            if !DevToolsPackages.shared.take("device", in: browser) {
-                browser.announce("Install Developer Tools in Settings to preview mobile layouts")
-            }
-        },
-        Command("view.webInspector", "Web Inspector", .view, KeyCombo("i", shift: true, option: true)) { $0.toggleInspector() },
+        Command("view.mobilePreview", "Mobile Preview", .view, KeyCombo("i", option: true)) { $0.toggleMobilePreview() },
+        Command("view.inspector", "Web Inspector", .view, KeyCombo("i", shift: true, option: true)) { $0.toggleInspector() },
         Command("view.console", "JavaScript Console", .view, KeyCombo("j", option: true)) { $0.showConsole() },
         Command("view.inspect", "Inspect Element", .view, KeyCombo("c", option: true)) { $0.inspectElement() },
         // Not ⌃D, Cra's: in a page's text field that deletes forward.

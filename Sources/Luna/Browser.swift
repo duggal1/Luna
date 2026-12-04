@@ -388,6 +388,8 @@ final class Browser: NSObject, ObservableObject {
     /// ⌘S: the column folded away, and slid out over the page for a look
     /// while it is (see Fold.swift). Written down with the window, so it is
     /// still folded at the next launch (idea 738).
+    @Published var mobilePreview: LunaMobileDevice? = nil
+
     @Published var folded = false {
         didSet { if folded != oldValue, !isPopup { Browsers.saveSoon() } }
     }

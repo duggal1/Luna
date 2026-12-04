@@ -198,7 +198,7 @@ struct SearchApp: App {
                 .shortcut("view.sidebar")
                 // Folded away, not moved (see Fold.swift) — the column, or the
                 // strip across the top.
-                Button(browser.foldTitle) { browser.toggleFold() }
+                Button(browser.foldTitle) { browser.toggleFold(forceVisibility: true) }
                     .shortcut("view.fold")
                 Picker("Tabs Wear", selection: Binding(
                     get: { browser.prefs.glyph },
@@ -294,6 +294,8 @@ struct SearchApp: App {
                 // View › Developer uses, takes these three keys; Web
                 // Inspector stays here without them (DevToolsPackages.swift).
                 let taken = DevToolsPackages.shared.takenKeys
+                Button(browser.mobilePreview == nil ? "Mobile Preview" : "Close Mobile Preview") { browser.toggleMobilePreview() }
+                    .shortcut("view.mobilePreview")
                 Button("Web Inspector") { browser.toggleWebInspector() }
                     .shortcut(taken["devtools"] == nil ? "view.inspector" : nil)
                 Button("JavaScript Console") { browser.showWebConsole() }
@@ -1708,6 +1710,12 @@ struct ContentView: View {
             // is the page's, which lets the pointer go on it, ahead of the
             // find bar, the field, or a full screen's Esc twice.
             if PointerLock.shared.escape(event) { return event }
+            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.mobilePreview") {
+                browser.toggleMobilePreview(); return nil
+            }
+            if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.fold") {
+                browser.toggleFold(forceVisibility: true); return nil
+            }
             if DevToolsPackages.keyDown(event, in: browser) { return nil }
             // Escape on a page filling the screen is WebKit's, which leaves
             // on the first one, as Safari does. Its window isn't a browser's,

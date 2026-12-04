@@ -73,12 +73,12 @@ extension Browser {
     }
 
     /// ⌘S. The column, or the strip across the top, out of the way, or back.
-    func toggleFold() {
+    func toggleFold(forceVisibility: Bool = false) {
         // Asked to keep the tabs in sight: the column goes to icons only and
         // back to its titles, the layout Settings calls Icons only, and is
         // not folded away. One folded before the switch was turned on comes
         // out first, as it always did.
-        if prefs.shrinks, !folded {
+        if prefs.shrinks, !folded, !forceVisibility {
             // Narrowed to the strip by its edge: the titles come back, as
             // pulling the edge out would bring them.
             // The other spaces' rows, kept out of sight for a swipe, out of

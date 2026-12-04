@@ -717,7 +717,22 @@ struct DevToolsStage: ViewModifier {
     @ObservedObject var packages = DevToolsPackages.shared
 
     func body(content: Content) -> some View {
-        if let plugin = packages.loadedPrimary, let web = browser.active?.built {
+        if let device = browser.mobilePreview, browser.active?.isWeb == true {
+            GeometryReader { room in
+                VStack(spacing: 12) {
+                    LunaMobileToolbar(browser: browser, device: device)
+                    ScrollView([.vertical, .horizontal]) {
+                        content
+                            .frame(width: device.width, height: device.height)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12)
+                            .frame(minWidth: max(0, room.size.width - 8), alignment: .top)
+                    }
+                }
+                .padding(8)
+                .background(Palette.ground)
+            }
+        } else if let plugin = packages.loadedPrimary, let web = browser.active?.built {
             let _ = packages.revision
             let size = plugin.viewportSize(webView: web)?.sizeValue
             let dock = plugin.dockView(webView: web)

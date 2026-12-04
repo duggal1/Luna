@@ -144,11 +144,11 @@ struct Omnibox: View {
             .frame(height: 22)
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
+            .lunaSurface(Capsule(), Palette.raised.opacity(0.55), depth: .recessed)
             .background {
                 LunaFrost(strong: true, withinWindow: true)
                     .clipShape(Capsule())
             }
-            .lunaSurface(Capsule(), Palette.raised.opacity(0.70), depth: .recessed)
             .overlay { if refused { RoundedRectangle(cornerRadius: 14).fill(Color.red.opacity(0.08)).allowsHitTesting(false) } }
             .modifier(Shake(travel: shake))
             .onAppear {
@@ -195,8 +195,8 @@ struct Omnibox: View {
             }
         }
         .padding(6)
+        .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.raised.opacity(0.55))
         .background { LunaFrost(strong: true, withinWindow: true).clipShape(RoundedRectangle(cornerRadius: 20)) }
-        .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.raised.opacity(0.70))
         .transition(.scale(scale: 0.98, anchor: .top).combined(with: .opacity))
     }
 
