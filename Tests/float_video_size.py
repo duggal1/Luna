@@ -55,7 +55,7 @@ def main():
             pass
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=pages))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    source = (ROOT / "Sources/Search/Float.swift").read_text()
+    source = (ROOT / "Sources/Luna/Float.swift").read_text()
     start = source.index('static let on = """') + len('static let on = """')
     isolate = source[start:source.index('"""', start)].strip().replace("\\\\", "\\")
     start = source.index('static let off = """') + len('static let off = """')

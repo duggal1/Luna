@@ -136,7 +136,7 @@ def run(fixed, folder):
     got = dict(re.findall(r"^(continue|open) closes=(\d+)", out, re.M))
     return out, {k: int(v) for k, v in got.items()}
 
-app = (ROOT / "Sources/Search/App.swift").read_text()
+app = (ROOT / "Sources/Luna/App.swift").read_text()
 scene = app[app.index('Window("Search", id: Browsers.sceneID)'):app.index(".commands {")]
 ok("Search's scene keeps SwiftUI out of external events", ".handlesExternalEvents(matching: [])" in scene)
 
