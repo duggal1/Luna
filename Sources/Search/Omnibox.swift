@@ -155,18 +155,10 @@ struct Omnibox: View {
                     UnlessThemed(over: over) { Breath() }
 
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Palette.ground)
+                        .fill(Palette.card.shadow(.inner(color: .black.opacity(0.12), radius: 6, y: 2)))
                 }
             }
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(
-                        refused ? Color.red.opacity(0.35) : Palette.hairline,
-                        lineWidth: 1
-                    )
-                    .allowsHitTesting(false)
-            )
-            .shadow(color: .black.opacity(0.06), radius: 24, y: 8)
+            .overlay { if refused { RoundedRectangle(cornerRadius: 14).fill(Color.red.opacity(0.08)).allowsHitTesting(false) } }
             .modifier(Shake(travel: shake))
             .onAppear {
                 shake = 0
@@ -211,12 +203,7 @@ struct Omnibox: View {
             }
         }
         .padding(6)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.07), radius: 20, y: 6)
+        .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.raised)
         .transition(.scale(scale: 0.98, anchor: .top).combined(with: .opacity))
     }
 
