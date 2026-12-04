@@ -479,7 +479,8 @@ final class AgentSession: ObservableObject, Identifiable {
     fileprivate var pages: [String: Tab.ID] = [:]
     /// The tabs it opened, and the ones those opened.
     fileprivate lazy var workspace = AgentWorkspace()
-    var own: Set<Tab.ID> { workspace.ids }
+    fileprivate var worker: AgentWorkerTransport?
+    var agentPageCount: Int { Store.agentWorker ? workspace.tabs.count : (worker?.pageCount ?? 0) }
     @Published fileprivate(set) var personalAccess: AgentTabLease?
     fileprivate var inputMonitor: Any?
     fileprivate var documents: [String: UInt64] = [:]
@@ -494,11 +495,11 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     fileprivate func canDrive(_ tab: Tab) -> Bool {
-        workspace.contains(tab) || (personalAccess?.mode == .control && sharedTab() === tab)
+        Store.agentWorker ? workspace.contains(tab) : (personalAccess?.mode == .control && sharedTab() === tab)
     }
 
     fileprivate func canRead(_ tab: Tab) -> Bool {
-        workspace.contains(tab) || sharedTab() === tab
+        Store.agentWorker ? workspace.contains(tab) : sharedTab() === tab
     }
     /// p1 → the number of its last read.
     fileprivate var snaps: [String: Int] = [:]
@@ -512,7 +513,7 @@ final class AgentSession: ObservableObject, Identifiable {
     fileprivate func handle(for tab: Tab) -> String {
         if let found = pages.first(where: { $0.value == tab.id }) { return found.key }
         counter += 1
-        let handle = "p\(counter)"
+        let handle = "\(Store.agentWorker ? "p" : "h")\(counter)"
         pages[handle] = tab.id
         return handle
     }
@@ -897,7 +898,7 @@ final class AgentControl: ObservableObject {
         if let monitor = session.inputMonitor { NSEvent.removeMonitor(monitor) }
         session.inputMonitor = nil
         session.personalAccess = nil
-        session.workspace.stop()
+        if Store.agentWorker { session.workspace.stop() } else { session.worker?.stop() }
         // What was said last goes if the socket takes it now; nothing waits.
         flush(session)
         if let closing = session.closing { NotificationCenter.default.removeObserver(closing) }
@@ -1209,7 +1210,7 @@ final class AgentControl: ObservableObject {
     /// For the bench's `agents`.
     var state: [String: Any] {
         // Every tab wearing the dot, in every window.
-        let marked = (Browsers.all.flatMap(\.tabs) + (session?.workspace.tabs ?? [])).filter(\.agentWorking).map { Bench.short($0) }
+        let marked = Browsers.all.flatMap(\.tabs).filter(\.agentWorking).map { Bench.short($0) }
         guard let session else { return ["running": running, "connected": false, "pillDrawn": stopButton?.window != nil, "marked": marked] }
         let state: String = switch session.consent.state {
         case .connected: "connected"
@@ -1221,7 +1222,7 @@ final class AgentControl: ObservableObject {
         return ["running": running, "connected": true, "state": state, "client": session.client,
                 "program": session.program, "seesTabs": session.consent.seesTabs, "wantsTabs": session.wantsTabs,
                 "drawn": allowButton?.window != nil && tabsBox?.window != nil,
-                "own": session.own.count, "mode": session.personalAccess?.mode.rawValue ?? "background", "auto": session.auto, "justAdmitted": session.justAdmitted, "admissions": admissions, "wantsAlways": session.wantsAlways,
+                "own": session.agentPageCount, "mode": session.personalAccess?.mode.rawValue ?? "background", "auto": session.auto, "justAdmitted": session.justAdmitted, "admissions": admissions, "wantsAlways": session.wantsAlways,
                 "offersAlways": session.noAlways == nil, "noAlways": session.noAlways ?? "",
                 "alwaysDrawn": alwaysBox?.window != nil, "busy": session.busy,
                 "pillDrawn": stopButton?.window != nil, "overPage": stopOverPage,
@@ -1231,6 +1232,76 @@ final class AgentControl: ObservableObject {
     }
 
     // MARK: - the verbs
+
+    /// The public socket and native consent live in the human process. Page
+    /// handles partition commands before execution: p = worker, h = a
+    /// locally granted personal document. A forged prefix grants nothing.
+    private func routeBackground(_ verb: String, _ request: [String: Any], _ session: AgentSession,
+                                 _ answer: @escaping ([String: Any]) -> Void) -> Bool {
+        if verb == "status" || verb == "bye" { return false }
+        let page = request["page"] as? String
+        let elementPage = (request["element"] as? String)?.split(separator: ".").first.map(String.init)
+        if let page, let elementPage, page != elementPage {
+            answer(AgentRefusal(code: "bad_handle", message: "Page and element belong to different documents").said)
+            return true
+        }
+        if verb != "open" && verb != "tabs", (page ?? elementPage)?.hasPrefix("h") == true { return false }
+        do {
+            if session.worker == nil { session.worker = try AgentWorkerTransport() }
+            guard let worker = session.worker else {
+                throw AgentRefusal(code: "worker_unavailable", message: "Background browser is unavailable")
+            }
+            worker.call(request) { [weak self, weak session] result in
+                guard let self, let session, self.live(session) else { return }
+                if result["error"] != nil { answer(result); return }
+                if verb == "tabs" {
+                    var rows = result["tabs"] as? [[String: Any]] ?? []
+                    if let tab = session.sharedTab() {
+                        var shared = self.describe(tab, session)
+                        shared["mine"] = false
+                        shared["canDrive"] = session.canDrive(tab)
+                        rows.append(shared)
+                    }
+                    answer(["tabs": rows])
+                } else if verb == "presentation" {
+                    var state = result
+                    state["hostPID"] = Int(getpid())
+                    answer(state)
+                } else {
+                    answer(result)
+                }
+            }
+        } catch let error as AgentRefusal {
+            answer(error.said)
+        } catch {
+            answer(AgentRefusal(code: "worker_unavailable", message: "Could not start the background browser").said)
+        }
+        return true
+    }
+
+    func beginWorker() {
+        precondition(Store.agentWorker && session == nil)
+        let worker = AgentSession(fd: -1, program: "isolated worker")
+        worker.consent.hello()
+        worker.consent.answer(allow: true, seesTabs: false)
+        session = worker
+    }
+
+    func workerCommand(_ request: [String: Any], reply: @escaping ([String: Any], Int) -> Void) {
+        guard Store.agentWorker, let session, let verb = request["do"] as? String,
+              !["hello", "bye"].contains(verb) else {
+            reply(AgentRefusal(code: "worker_protocol", message: "Invalid background command").said, 0)
+            return
+        }
+        run(verb, request, in: session) { result in reply(result, session.agentPageCount) }
+    }
+
+    func finishWorker() {
+        guard Store.agentWorker, let session else { return }
+        session.consent.end()
+        session.workspace.stop()
+        self.session = nil
+    }
 
     private func run(_ verb: String, _ request: [String: Any], in session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) {
         func refuse(_ refusal: AgentRefusal) { answer(refusal.said) }
@@ -1265,46 +1336,51 @@ final class AgentControl: ObservableObject {
             }
             return
         }
-        guard live(session), let browser = session.browser, Browsers.all.contains(where: { $0 === browser }) else {
-            refuse(AgentRefusal(code: "stopped", message: "Its window was closed"))
-            end(session, "the window closed")
-            return
+        guard live(session) else { return }
+        if !Store.agentWorker {
+            guard let browser = session.browser, Browsers.all.contains(where: { $0 === browser }) else {
+                refuse(AgentRefusal(code: "stopped", message: "Its window was closed"))
+                end(session, "the window closed")
+                return
+            }
+            if routeBackground(verb, request, session, answer) { return }
         }
         do {
             if ["open", "go", "refresh", "back", "forward", "close"].contains(verb) { AgentCursor.shared.hide() }
             switch verb {
             case "status":
-                answer(["allowed": true, "seesTabs": session.sharedTab() != nil, "client": session.client, "mode": session.personalAccess?.mode.rawValue ?? "background", "agentPages": session.workspace.tabs.count])
+                answer(["allowed": true, "seesTabs": session.sharedTab() != nil, "client": session.client, "mode": session.personalAccess?.mode.rawValue ?? "background", "agentPages": session.agentPageCount])
             case "presentation":
-                let tab = try self.tab(request, session, browser, .drive)
+                let tab = try self.tab(request, session, .drive)
                 let window = tab.built?.window
                 let onScreen = window.map { host in
                     NSScreen.screens.contains { $0.frame.intersects(host.frame) }
                 } ?? false
-                let isRoom = window != nil && window === session.workspace.room.window
+                let isRoom = Store.agentWorker && window != nil && window === session.workspace.room.window
                 let mode = isRoom && !onScreen ? "offscreen" : window == nil ? "unhosted" : "windowed"
                 answer(["page": session.handle(for: tab), "mode": mode,
                         "intersectsScreen": onScreen, "keyWindow": window?.isKeyWindow ?? false,
                         "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
-                        "displayServerFree": false, "maxAgentConnections": 1])
+                        "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid())])
             case "tabs":
                 tabs(session, browser, answer)
             case "open":
+                guard Store.agentWorker else { throw AgentRefusal(code: "worker_required", message: "Background browser is required") }
                 guard let url = AgentRules.address(request["url"] as? String ?? "") else { throw Self.badAddress }
                 let since = Date()
                 let tab = try session.workspace.open(url)
                 work(on: tab, session)
                 settled(tab, session, since: since, from: nil, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
             case "go":
-                let tab = try self.tab(request, session, browser, .drive)
-                guard session.workspace.contains(tab) else { throw Self.personalNavigation }
+                let tab = try self.tab(request, session, .drive)
+                guard Store.agentWorker, session.workspace.contains(tab) else { throw Self.personalNavigation }
                 guard let url = AgentRules.address(request["url"] as? String ?? "") else { throw Self.badAddress }
                 let since = Date(), before = tab.address
                 tab.go(to: url)
                 settled(tab, session, since: since, from: before, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
             case "refresh":
-                let tab = try self.tab(request, session, browser, .drive)
-                guard session.workspace.contains(tab) else { throw Self.personalNavigation }
+                let tab = try self.tab(request, session, .drive)
+                guard Store.agentWorker, session.workspace.contains(tab) else { throw Self.personalNavigation }
                 guard let address = tab.address, AgentRules.mayLoad(address) else { throw Self.badAddress }
                 let handle = session.handle(for: tab)
                 session.snaps[handle] = (session.snaps[handle] ?? 0) + 1
@@ -1313,8 +1389,8 @@ final class AgentControl: ObservableObject {
                 tab.go(to: address)
                 settled(tab, session, since: since, from: address, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
             case "back", "forward":
-                let tab = try self.tab(request, session, browser, .drive)
-                guard session.workspace.contains(tab) else { throw Self.personalNavigation }
+                let tab = try self.tab(request, session, .drive)
+                guard Store.agentWorker, session.workspace.contains(tab) else { throw Self.personalNavigation }
                 session.workspace.room.house(tab)
                 let since = Date(), before = tab.address
                 guard verb == "back" ? tab.web.canGoBack : tab.web.canGoForward else {
@@ -1323,24 +1399,24 @@ final class AgentControl: ObservableObject {
                 if verb == "back" { tab.web.goBack() } else { tab.web.goForward() }
                 settled(tab, session, since: since, from: before, going: true, timeout: request["timeout"] as? Double ?? 20, answer)
             case "close":
-                let tab = try self.tab(request, session, browser, .drive)
+                let tab = try self.tab(request, session, .drive)
                 let handle = request["page"] as? String ?? ""
-                guard session.workspace.contains(tab) else { throw Self.personalNavigation }
+                guard Store.agentWorker, session.workspace.contains(tab) else { throw Self.personalNavigation }
                 session.workspace.close(tab)
                 session.forget(handle)
                 answer(["closed": handle])
             case "read":
-                try read(request, session, browser, answer)
+                try read(request, session, answer)
             case "outline":
-                try outline(request, session, browser, answer)
+                try outline(request, session, answer)
             case "check":
-                try located(request, session, browser, answer) { try self.check($0, session, browser, answer) }
+                try located(request, session, answer) { try self.check($0, session, answer) }
             case "click":
-                try located(request, session, browser, answer) { try self.click($0, session, browser, answer) }
+                try located(request, session, answer) { try self.click($0, session, answer) }
             case "type":
-                try located(request, session, browser, answer) { try self.type($0, session, browser, answer) }
+                try located(request, session, answer) { try self.type($0, session, answer) }
             case "table":
-                let tab = try self.tab(request, session, browser, .drive)
+                let tab = try self.tab(request, session, .drive)
                 let name = String((request["name"] as? String ?? "").prefix(256))
                 let limit = min(max(request["limit"] as? Int ?? 10, 1), 25)
                 page(tab, session, PageScripts.table(name: name, limit: limit)) { result in
@@ -1356,24 +1432,24 @@ final class AgentControl: ObservableObject {
                     }
                 }
             case "text":
-                try text(request, session, browser, answer)
+                try text(request, session, answer)
             case "press":
-                let tab = try self.tab(request, session, browser, .drive)
+                let tab = try self.tab(request, session, .drive)
                 guard let key = AgentRules.key(request["key"] as? String ?? "") else {
                     throw AgentRefusal(code: "bad_key", message: "Not a key this can press",
                                        hint: "Enter, Tab, Escape, Backspace, an arrow, or one character, after shift+, alt+ or ctrl+. Never cmd.")
                 }
                 guard live(session) else { throw AgentRefusal(code: "stopped", message: "Stopped in Search") }
-                session.workspace.room.house(tab)
+                if Store.agentWorker { session.workspace.room.house(tab) }
                 let since = Date(), before = tab.address
                 PageHands.key(tab.web, code: key.code, characters: key.characters, flags: key.flags)
                 settled(tab, session, since: since, from: before, timeout: 10, answer)
             case "scroll":
-                try located(request, session, browser, answer) { try self.scroll($0, session, browser, answer) }
+                try located(request, session, answer) { try self.scroll($0, session, answer) }
             case "wait_for":
-                try waitFor(request, session, browser, answer)
+                try waitFor(request, session, answer)
             case "shot":
-                try shot(request, session, browser, answer)
+                try shot(request, session, answer)
             case "bye":
                 answer(["bye": true])
                 DispatchQueue.main.async { [weak self] in self?.end(session, "it said goodbye") }
@@ -1396,12 +1472,12 @@ final class AgentControl: ObservableObject {
 
     /// The tab a request's page handle names, if it may be used that way.
     /// A private tab is never found, and a tab of yours is read at most.
-    private func tab(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ use: AgentConsent.Use) throws -> Tab {
+    private func tab(_ request: [String: Any], _ session: AgentSession, _ use: AgentConsent.Use) throws -> Tab {
         let handle = request["page"] as? String ?? ""
         guard live(session), let id = session.pages[handle] else {
             throw AgentRefusal(code: "stale_page", message: "Page is not available", hint: "Use list_tabs.")
         }
-        let found = session.workspace.find(id) ?? session.sharedTab().flatMap { $0.id == id ? $0 : nil }
+        let found = Store.agentWorker ? session.workspace.find(id) : session.sharedTab().flatMap { $0.id == id ? $0 : nil }
         guard let found, session.canRead(found) else {
             session.forget(handle)
             throw AgentRefusal(code: "stale_page", message: "Page is not available", hint: "Use list_tabs.")
@@ -1413,7 +1489,7 @@ final class AgentControl: ObservableObject {
         return found
     }
 
-    private func element(_ request: [String: Any], _ session: AgentSession, _ browser: Browser) throws -> (Tab, String, Int, Int) {
+    private func element(_ request: [String: Any], _ session: AgentSession) throws -> (Tab, String, Int, Int) {
         let text = request["element"] as? String ?? ""
         let parts = text.split(separator: ".")
         guard parts.count == 3, parts[1].hasPrefix("s"), parts[2].hasPrefix("e"),
@@ -1421,7 +1497,7 @@ final class AgentControl: ObservableObject {
             throw AgentRefusal(code: "bad_handle", message: "An element handle looks like p1.s3.e12, from read_page")
         }
         let page = String(parts[0])
-        let tab = try self.tab(["page": page], session, browser, .drive)
+        let tab = try self.tab(["page": page], session, .drive)
         guard session.snaps[page] == snap, session.documents[page] == tab.documentGeneration else {
             throw AgentRefusal(code: "stale_element", message: "That handle is from an earlier read_page", hint: "Call read_page again.")
         }
@@ -1473,7 +1549,7 @@ final class AgentControl: ObservableObject {
                 } else {
                     let at = out.removeValue(forKey: "_agentCursor") as? [Double]
                     let style = out.removeValue(forKey: "_agentCursorStyle") as? String
-                    if let at, session.canDrive(tab), session.workingOn === tab {
+                    if !Store.agentWorker, let at, session.canDrive(tab), session.workingOn === tab {
                         AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: style))
                     }
                     done(.success(out))
@@ -1483,7 +1559,7 @@ final class AgentControl: ObservableObject {
     }
 
     private func describe(_ tab: Tab, _ session: AgentSession) -> [String: Any] {
-        var out: [String: Any] = ["scope": session.workspace.contains(tab) ? "background" : (session.personalAccess?.mode.rawValue ?? "unavailable"), "page": session.handle(for: tab), "url": AgentRules.url(tab.address?.absoluteString ?? ""),
+        var out: [String: Any] = ["scope": Store.agentWorker ? "background" : (session.personalAccess?.mode.rawValue ?? "unavailable"), "page": session.handle(for: tab), "url": AgentRules.url(tab.address?.absoluteString ?? ""),
                                   "title": tab.title, "loading": tab.loading]
         if let failure = tab.failure { out["failure"] = AgentRules.scrubbed(failure) }
         return out
@@ -1593,7 +1669,7 @@ final class AgentControl: ObservableObject {
     /// {"text": …} or {"css": …}) rather than by a handle: found on the
     /// page first, as a read would (PageScripts.locate), then handed to the
     /// verb as the handle it is, so the verb's own checks are all made.
-    private func located(_ request: [String: Any], _ session: AgentSession, _ browser: Browser,
+    private func located(_ request: [String: Any], _ session: AgentSession,
                          _ answer: @escaping ([String: Any]) -> Void,
                          _ then: @escaping ([String: Any]) throws -> Void) throws {
         guard let find = request["find"] as? [String: Any] else { return try then(request) }
@@ -1602,7 +1678,7 @@ final class AgentControl: ObservableObject {
             throw AgentRefusal(code: "bad_request", message: "find is {\"text\": words it says} or {\"css\": a selector}")
         }
         if how == "css", !AgentRules.selector(want) { throw AgentRules.badSelector }
-        let tab = try self.tab(request, session, browser, .drive)
+        let tab = try self.tab(request, session, .drive)
         let handle = session.handle(for: tab)
         let snap = session.snaps[handle] ?? 0
         page(tab, session, PageScripts.locate(key: Self.key, snap: snap, next: snap + 1, how: how, want: String(want.prefix(500)),
@@ -1633,8 +1709,8 @@ final class AgentControl: ObservableObject {
     /// matches) or of the page, at most `chars` of them: a read that gives
     /// and ends no handles, with the secrets of each address in it taken
     /// out as everywhere else.
-    private func text(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let tab = try self.tab(request, session, browser, .read)
+    private func text(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let tab = try self.tab(request, session, .read)
         let handle = session.handle(for: tab)
         let css = (request["css"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         if let css {
@@ -1659,21 +1735,20 @@ final class AgentControl: ObservableObject {
         }
     }
 
-    private func tabs(_ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) {
-        var shown = session.workspace.tabs
-        if let personal = session.sharedTab() { shown.append(personal) }
+    private func tabs(_ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) {
+        let shown = Store.agentWorker ? session.workspace.tabs : (session.sharedTab().map { [$0] } ?? [])
         let ids = Set(shown.map(\.id))
         for (handle, id) in session.pages where !ids.contains(id) { session.forget(handle) }
         answer(["tabs": shown.map { tab -> [String: Any] in
             var out = describe(tab, session)
-            out["mine"] = session.workspace.contains(tab)
+            out["mine"] = Store.agentWorker
             out["canDrive"] = session.canDrive(tab)
             return out
         }])
     }
 
-    private func read(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let tab = try self.tab(request, session, browser, .read)
+    private func read(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let tab = try self.tab(request, session, .read)
         let handle = session.handle(for: tab)
         let snap = (session.snaps[handle] ?? 0) + 1
         let most = min(max(request["max_nodes"] as? Int ?? 300, 1), 2000)
@@ -1708,8 +1783,8 @@ final class AgentControl: ObservableObject {
     /// and ends none. Read on a person's tab, no handles at all. What a
     /// link says it goes to, and the page's address, have their secrets
     /// taken out, as read_page's do.
-    private func outline(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let tab = try self.tab(request, session, browser, .read)
+    private func outline(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let tab = try self.tab(request, session, .read)
         let handle = session.handle(for: tab)
         let mode = ["see", "read", "seek"].contains(request["mode"] as? String ?? "") ? request["mode"] as! String : "see"
         let numbered = mode != "read"
@@ -1778,8 +1853,8 @@ final class AgentControl: ObservableObject {
 
     /// A checkbox, radio or switch from the last read made on (or off): read
     /// first, and clicked, a real click, only if it isn't already so.
-    private func check(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let (tab, _, snap, index) = try element(request, session, browser)
+    private func check(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let (tab, _, snap, index) = try element(request, session)
         let want = request["on"] as? Bool ?? true
         let state = PageScripts.touch(key: Self.key, snap: snap, index: index, how: "state", text: nil, replace: true, strict: true)
         page(tab, session, state) { [weak self] result in
@@ -1789,7 +1864,7 @@ final class AgentControl: ObservableObject {
             case .success(let seen):
                 if seen["on"] as? Bool == want { return answer(["on": want, "changed": false]) }
                 do {
-                    try self.click(request, session, browser) { clicked in
+                    try self.click(request, session) { clicked in
                         if clicked["error"] != nil { return answer(clicked) }
                         // Read again unless the click took the page elsewhere.
                         if clicked["navigated"] as? Bool == true { return answer(clicked.merging(["changed": true]) { a, _ in a }) }
@@ -1807,8 +1882,8 @@ final class AgentControl: ObservableObject {
         }
     }
 
-    private func click(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let (tab, page, snap, index) = try element(request, session, browser)
+    private func click(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let (tab, page, snap, index) = try element(request, session)
         let before = tab.address
         self.page(tab, session, PageScripts.touch(key: Self.key, snap: snap, index: index, how: "click", text: nil, replace: true, strict: true)) { [weak self] result in
             guard let self else { return }
@@ -1823,7 +1898,7 @@ final class AgentControl: ObservableObject {
                 }
                 let web = tab.web
                 guard PageHands.click(web, at: at, onDown: {
-                    if session.canDrive(tab) {
+                    if !Store.agentWorker, session.canDrive(tab) {
                         AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: seen["_agentClickStyle"] as? String), clicked: true)
                     }
                 }) else {
@@ -1840,8 +1915,8 @@ final class AgentControl: ObservableObject {
         }
     }
 
-    private func type(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let (tab, _, snap, index) = try element(request, session, browser)
+    private func type(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let (tab, _, snap, index) = try element(request, session)
         let text = String((request["text"] as? String ?? "").prefix(10000))
         guard AgentRules.typeable(text) else {
             throw AgentRefusal(code: "bad_text", message: "No control characters but tab and newline",
@@ -1875,7 +1950,7 @@ final class AgentControl: ObservableObject {
             // are looking at never takes it from you.
             touch("focus", text) { focused in
                 let web = tab.web
-                if web.window === session.workspace.room.window { web.window?.makeFirstResponder(web) }
+                if Store.agentWorker, web.window === session.workspace.room.window { web.window?.makeFirstResponder(web) }
                 guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
                 PageHands.type(text, into: web)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -1887,9 +1962,9 @@ final class AgentControl: ObservableObject {
         }
     }
 
-    private func scroll(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
+    private func scroll(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
         if request["element"] != nil {
-            let (tab, _, snap, index) = try element(request, session, browser)
+            let (tab, _, snap, index) = try element(request, session)
             page(tab, session, PageScripts.touch(key: Self.key, snap: snap, index: index, how: "scroll", text: nil, replace: true, strict: true)) { result in
                 switch result {
                 case .failure(let refusal): answer(refusal.said)
@@ -1898,7 +1973,7 @@ final class AgentControl: ObservableObject {
             }
             return
         }
-        let tab = try self.tab(request, session, browser, .drive)
+        let tab = try self.tab(request, session, .drive)
         AgentCursor.shared.hide()
         let dy = request["dy"] as? Double ?? 0
         let dx = request["dx"] as? Double ?? 0
@@ -1910,8 +1985,8 @@ final class AgentControl: ObservableObject {
         }
     }
 
-    private func waitFor(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let tab = try self.tab(request, session, browser, .read)
+    private func waitFor(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let tab = try self.tab(request, session, .read)
         let timeout = min(max(request["timeout"] as? Double ?? 10, 0), 30)
         let condition: AgentRules.Condition
         switch AgentRules.condition(request, own: session.canDrive(tab)) {
@@ -1960,8 +2035,8 @@ final class AgentControl: ObservableObject {
 
     /// A picture of its own tab only, with every secret field and card
     /// form blacked out before it leaves.
-    private func shot(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
-        let tab = try self.tab(request, session, browser, .read)
+    private func shot(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let tab = try self.tab(request, session, .read)
         guard let captureView = tab.built else { throw AgentRefusal(code: "no_picture", message: "No rendered page") }
         let width = (request["width"] as? Double).map { min(max($0, 200), 2560) }
         let region = request["region"] as? [Double]

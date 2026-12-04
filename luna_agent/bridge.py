@@ -369,7 +369,7 @@ def outlining(mode):
     return tool
 
 
-HANDLE = re.compile(r"^p\d+\.s\d+\.e\d+$")
+HANDLE = re.compile(r"^[ph]\d+\.s\d+\.e\d+$")
 
 
 def target(value, page=None):
@@ -389,7 +389,7 @@ def target(value, page=None):
         raise Refusal("bad_request", "An element is a handle, \"css:<selector>\", or the words it says")
     value = str(value or "").strip()
     # Handle-shaped, even a broken one: Search says what is wrong with it.
-    if HANDLE.match(value) or re.match(r"^p\d+\.[se]\d", value):
+    if HANDLE.match(value) or re.match(r"^[ph]\d+\.[se]\d", value):
         return {"element": value}
     if not value:
         raise Refusal("bad_request", "Say which element")
@@ -862,7 +862,7 @@ TOOLS = [
                   "element": ELEMENT}),
     ),
     ("page_presentation", passing("presentation", ["page"]),
-     "Inspect an owned page's actual native window state. Offscreen is not display-server-free headless; the current runtime supports one agent connection and an isolated background workspace.",
+     "Inspect an owned page's actual native window state. Offscreen is not display-server-free headless; the current runtime supports one agent connection and a separate native background worker process.",
      page_arg()),
     ("list_tabs", passing("tabs", []), "Your tabs, and the person's (read-only) if they allowed it.",
      {"type": "object", "properties": {}}),

@@ -1,6 +1,8 @@
 """Native offscreen proof, not a claim of true headless or parallel workers."""
 import base64
 import json
+import os
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import struct
@@ -71,6 +73,7 @@ def state(client, page):
     assert out["mode"] == "offscreen" and out["displayServerFree"] is False, out
     assert not out["intersectsScreen"] and not out["keyWindow"] and not out["mainWindow"], out
     assert out["maxAgentConnections"] == 1, out
+    assert out["workerPID"] > 0 and out["hostPID"] > 0 and out["workerPID"] != out["hostPID"], out
     return out
 
 
@@ -98,6 +101,8 @@ def main():
             time.sleep(0.1)
         else:
             raise AssertionError("Personal fixture did not load")
+        cookie = sv.cmd({"do": "eval", "id": personal_id, "js": "document.cookie"})
+        assert "personal=fixture" in cookie["value"], cookie
         client = Client()
         request = client.send("tools/call", {"name":"list_tabs","arguments":{}})
         for _ in range(100):
@@ -143,9 +148,19 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
-        client.tool("close_tab", page=page)
+        # A dead child must not make the host silently execute agent commands.
+        os.kill(after["workerPID"], signal.SIGKILL)
+        for _ in range(100):
+            try:
+                os.kill(after["workerPID"], 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        failed, error = client.tool("open_tab", url=base + "/cookie")
+        assert error, failed
+        assert human_tabs() == tabs
         print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
-                          "normalTabsUnchanged":True, "keyWindow":False, "displayServerFree":False}))
+                          "normalTabsUnchanged":True, "separateWorkerPID":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
     finally:
         if client:
             try:

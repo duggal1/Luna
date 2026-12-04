@@ -10,6 +10,17 @@ import WebKit
 // make twice.
 
 enum Store {
+    static let agentWorker = CommandLine.arguments.dropFirst().elementsEqual(["--luna-agent-worker"])
+    private static let workerID = UUID().uuidString
+    private static let workerSuite = "com.officecommun.search.agent-worker." + workerID
+    private static let workerWebsites = WKWebsiteDataStore.nonPersistent()
+
+    static func cleanupAgentWorker() {
+        guard agentWorker else { return }
+        settings.removePersistentDomain(forName: workerSuite)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     /// A run is a test run if it says so, or if it is being run straight out
     /// of the build folder rather than from an installed app. The second half
     /// is not belt and braces: a development build launched from a terminal
@@ -21,7 +32,7 @@ enum Store {
     /// which is a fresh dictionary of every variable at each call (13 MB
     /// allocated and freed again in ten seconds at 400 tabs), and still
     /// read each time, as a unit test sets SEARCH_PROBE before its world.
-    static var testing: Bool { getenv("SEARCH_PROBE") != nil || fromBuildFolder }
+    static var testing: Bool { !agentWorker && (getenv("SEARCH_PROBE") != nil || fromBuildFolder) }
     private static let fromBuildFolder = Bundle.main.executablePath?.contains("/.build/") == true
 
     /// Which test world a test run lives in. SEARCH_PROBE=1, or a run from
@@ -53,6 +64,7 @@ enum Store {
     /// between probes the way the real one does. Wiping the test store is
     /// then as safe as wiping its folder.
     static var websites: WKWebsiteDataStore {
+        if agentWorker { return workerWebsites }
         guard testing, !ownContainer else { return .default() }
         return WKWebsiteDataStore(forIdentifier: probeStore(1))
     }
@@ -143,6 +155,7 @@ enum Store {
     @MainActor static func network() {
         guard !networking else { return }
         networking = true
+        if agentWorker { return }
         if let monitor = firstInput { NSEvent.removeMonitor(monitor) }
         firstInput = nil
         let signIns = owedSignIns.allObjects
@@ -203,6 +216,9 @@ enum Store {
     /// — moves to the new name the first time the new name runs, and the
     /// settings are copied across. Nothing is left to be lost.
     static let folder: URL = {
+        if agentWorker {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("luna-agent-" + workerID, isDirectory: true)
+        }
         let support = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let home = support.appendingPathComponent(world.map { "Search (\($0))" } ?? "Search", isDirectory: true)
@@ -500,6 +516,10 @@ extension Store {
     /// Settings live apart too: a test that changes what the tabs wear or
     /// where the tabs go must not change yours.
     static let settings: UserDefaults = {
+        if agentWorker {
+            guard let isolated = UserDefaults(suiteName: workerSuite) else { fatalError("Cannot initialize isolated agent settings") }
+            return isolated
+        }
         guard testing else {
             carryOver(into: .standard)
             return .standard
