@@ -27,9 +27,7 @@ enum Unread {
 /// The count, hung from the top right of a pin's icon as an app's hangs from
 /// its icon in the Dock: centred on the icon's corner, wherever the icon sits
 /// in its square. Hung from the square's corner instead, it floated off on
-/// its own over a wide square, far from the icon it spoke for. Red, so a
-/// glance along the pins finds it; ringed in the square's own grey, so it
-/// stands clear of the icon it overlaps; drawn only, so a click on it is a
+/// its own over a wide square, far from the icon it spoke for. A semantic red capsule with diffuse inner lighting; drawn only, so a click on it is a
 /// click on the pin.
 ///
 /// Hung with `.unreadBadge(_:icon:ring:)` on the icon's frame.
@@ -37,8 +35,6 @@ struct UnreadBadge: View {
     let count: String
     /// The icon it hangs from, which it is drawn to.
     var icon: CGFloat = 16
-    /// The square's ground, for the ring; none, a soft shadow instead.
-    var ring: Color? = nil
 
     var body: some View {
         Text(count)
@@ -51,11 +47,7 @@ struct UnreadBadge: View {
             // Its own size, whatever it is offered: hung from a point, it
             // was offered none, and "97" spilled out of a one-digit circle.
             .fixedSize()
-            .background(Capsule().fill(Color(red: 0.93, green: 0.24, blue: 0.21)))
-            .background {
-                if let ring { Capsule().fill(ring).padding(-1.5) }
-            }
-            .shadow(color: .black.opacity(ring == nil ? 0.2 : 0), radius: 1, y: 0.5)
+            .lunaSurface(Capsule(), Color(red: 0.70, green: 0.14, blue: 0.12), depth: .badge)
             .allowsHitTesting(false)
             .accessibilityLabel(Text("\(count) unread"))
     }
@@ -66,12 +58,12 @@ extension View {
     /// touch outside it: hung from a point there, not by alignment guides,
     /// which an overlay here ignored and so drew the badge over the middle
     /// of the icon, hiding it. Nil, none.
-    func unreadBadge(_ count: String?, icon: CGFloat, ring: Color?) -> some View {
+    func unreadBadge(_ count: String?, icon: CGFloat, ring _: Color?) -> some View {
         overlay(alignment: .topTrailing) {
             if let count {
                 Color.clear
                     .frame(width: 0, height: 0)
-                    .overlay { UnreadBadge(count: count, icon: icon, ring: ring) }
+                    .overlay { UnreadBadge(count: count, icon: icon) }
                     .offset(x: icon * 0.15, y: -icon * 0.12)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
