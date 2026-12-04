@@ -1152,7 +1152,26 @@ struct BookmarkDoor: View {
     }
 
     fileprivate static func door(_ browser: Browser, kept: Bool) -> some View {
-        Door(icon: kept ? "bookmark.fill" : "bookmark", help: "Bookmarks") { browser.toggleBookmarks() }
+        Door(icon: kept ? "bookmark.fill" : "bookmark", help: kept ? "Bookmarked" : "Bookmark page") {
+            guard let tab = browser.active, tab.isWeb, !tab.shy, let url = tab.address else {
+                browser.toggleBookmarks()
+                return
+            }
+            if browser.bookmarks.contains(url) {
+                browser.announce("Already bookmarked")
+                return
+            }
+            if let bookmark = browser.bookmarks.add(url, title: tab.title) {
+                if let folder = browser.bookmarks.lastFolder { browser.bookmarks.move(bookmark.id, into: folder) }
+                browser.announce("Bookmarked")
+            }
+        }
+        .contextMenu {
+            Button("Manage bookmarks") { browser.bookmarking = true }
+            if let url = browser.active?.address, let bookmark = browser.bookmarks.bookmark(for: url) {
+                Button("Remove bookmark") { browser.bookmarks.remove(bookmark.id) }
+            }
+        }
     }
 
     /// Watches the tab for where it goes and the bookmarks for what is
