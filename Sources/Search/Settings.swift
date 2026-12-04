@@ -216,7 +216,7 @@ struct SettingsPanel: View {
         let counts = Dictionary(grouping: hits, by: \.page).mapValues(\.count)
         return VStack(alignment: .leading, spacing: 2) {
             Text("Settings")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.top, 14)
@@ -245,9 +245,8 @@ struct SettingsPanel: View {
             GeometryReader { geo in
                 if let spot = spots[whiteAt ?? page] {
                     let frame = geo[spot]
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Palette.ground)
-                        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                    Capsule()
+                        .fill(Palette.ink)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                         // Searching, the counts say where to look: no white.
@@ -263,7 +262,7 @@ struct SettingsPanel: View {
         .padding(8)
         .frame(width: SettingsPanel.rail, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.wash.opacity(0.45), in: Rectangle())
+        .background(Palette.frame, in: Rectangle())
     }
 
     /// Where each section's row is, for the white to go to.
@@ -353,8 +352,8 @@ struct SettingsPanel: View {
             }
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Palette.hover, in: Capsule())
+            .overlay { Capsule().strokeBorder(focus.wrappedValue ? Palette.ink : .clear, lineWidth: 1.5).allowsHitTesting(false) }
         }
     }
 
@@ -381,7 +380,7 @@ struct SettingsPanel: View {
                         .font(.system(size: 13, weight: on ? .medium : .regular))
                     Spacer(minLength: 0)
                     if dot, count == nil {
-                        Circle().fill(Palette.ink).frame(width: 6, height: 6)
+                        Circle().fill(on ? Palette.ground : Palette.ink).frame(width: 6, height: 6)
                             .accessibilityLabel("New")
                     }
                     if let count, count > 0 {
@@ -393,20 +392,21 @@ struct SettingsPanel: View {
                             .background(Palette.ground, in: Capsule())
                     }
                 }
-                .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.75) : Palette.muted))
+                .foregroundStyle(on ? Palette.ground : (hovering ? Palette.ink : Palette.muted))
                 .opacity(count == 0 ? 0.4 : 1)
                 .padding(.horizontal, 10)
                 .frame(height: 30)
                 .background {
                     // The white is the rail's, laid under the rows (pages).
                     if hovering && !on && !under {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        Capsule()
                             .fill(Palette.hover)
                     }
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
         }
@@ -1662,13 +1662,12 @@ struct SettingRow<Control: View>: View {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Palette.ink.opacity(0.78))
+                    .foregroundStyle(Palette.muted)
                     .frame(width: 26, height: 26)
-                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(title)
-                            .font(.system(size: 13))
+                            .font(.system(size: 14))
                             .foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         if more != nil {
@@ -1685,9 +1684,8 @@ struct SettingRow<Control: View>: View {
                     }
                     if !detail.isEmpty {
                         Text(detail)
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)
-                            .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if open, let more {
@@ -1700,10 +1698,11 @@ struct SettingRow<Control: View>: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if !wide { control() }
+                if !wide { control().environment(\.settingControlLabel, title) }
             }
             if wide {
                 control()
+                    .environment(\.settingControlLabel, title)
                     .padding(.leading, 38)
             }
         }
@@ -1887,10 +1886,19 @@ private struct LookPicture: View {
 
     private struct Window: View {
         let dark: Bool
+
+        private func resolved(_ color: NSColor) -> NSColor {
+            var rgb = color
+            NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+                rgb = color.usingColorSpace(.sRGB) ?? color
+            }
+            return rgb
+        }
+
         var body: some View {
-            let ground = Color(white: dark ? 0.11 : 1)
-            let wash = Color(white: dark ? 0.17 : 0.93)
-            let ink = Color(white: dark ? 0.93 : 0.09)
+            let ground = Color(nsColor: resolved(Palette.NS.ground))
+            let wash = Color(nsColor: resolved(Palette.NS.frame))
+            let ink = Color(nsColor: resolved(Palette.NS.ink))
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 3) {
                     Capsule().fill(ink.opacity(0.55)).frame(width: 14, height: 3.5)
@@ -1915,44 +1923,45 @@ private struct LookPicture: View {
     }
 }
 
-/// A row of choices in a grey track, one of them lifted out in white. The
-/// white slides to the one you pick rather than appearing there.
+/// A row of choices in a quiet track with one sliding ink capsule.
+/// Native buttons keep keyboard and accessibility activation intact.
 struct Segmented<Option: Hashable>: View {
     let options: [(Option, String)]
     @Binding var selection: Option
-    /// True when the control has the whole width to itself, so the choices
-    /// share it evenly instead of each taking only what its word needs.
     var wide = false
-
     @Namespace private var slide
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.0) { option, title in
-                Text(title)
-                    .font(.system(size: 11.5, weight: option == selection ? .medium : .regular))
-                    .foregroundStyle(option == selection ? Palette.ink : Palette.muted)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: !wide, vertical: false)
-                    .frame(maxWidth: wide ? .infinity : nil)
-                    .padding(.horizontal, wide ? 4 : 10)
-                    .padding(.vertical, 5)
-                    .background {
-                        if option == selection {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Palette.ground)
-                                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
-                                .matchedGeometryEffect(id: "chosen", in: slide)
+                let chosen = option == selection
+                Button {
+                    withAnimation(Motion.settle) { selection = option }
+                } label: {
+                    Text(title)
+                        .font(.system(size: 12, weight: chosen ? .medium : .regular))
+                        .foregroundStyle(chosen ? Palette.ground : Palette.muted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: !wide, vertical: false)
+                        .frame(maxWidth: wide ? .infinity : nil)
+                        .padding(.horizontal, wide ? 4 : 10)
+                        .frame(minHeight: 26)
+                        .background {
+                            if chosen {
+                                Capsule()
+                                    .fill(Palette.ink)
+                                    .matchedGeometryEffect(id: "chosen", in: slide)
+                            }
                         }
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .onTapGesture {
-                        withAnimation(Motion.settle) { selection = option }
-                    }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(3)
+        .background(Palette.wash, in: Capsule())
         .animation(Motion.settle, value: selection)
     }
 }
@@ -1974,22 +1983,42 @@ struct Ticks: View {
     }
 }
 
+private struct SettingControlLabel: EnvironmentKey {
+    static let defaultValue = "Enabled"
+}
+
+private extension EnvironmentValues {
+    var settingControlLabel: String {
+        get { self[SettingControlLabel.self] }
+        set { self[SettingControlLabel.self] = newValue }
+    }
+}
+
 struct Switch: View {
     @Binding var on: Bool
+    @Environment(\.settingControlLabel) private var label
 
     var body: some View {
-        Capsule()
-            .fill(on ? Palette.ink : Palette.faint)
-            .frame(width: 30, height: 18)
-            .overlay(alignment: on ? .trailing : .leading) {
-                Circle()
-                    .fill(Palette.ground)
-                    .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
-                    .padding(2)
-            }
-            .contentShape(Capsule())
-            .onTapGesture { withAnimation(Motion.settle) { on.toggle() } }
-            .animation(Motion.settle, value: on)
+        Button {
+            withAnimation(Motion.settle) { on.toggle() }
+        } label: {
+            Capsule()
+                .fill(on ? Palette.ink : Palette.faint)
+                .frame(width: 36, height: 22)
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle()
+                        .fill(on ? Palette.ground : Color.white)
+                        .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
+                        .padding(3)
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(label, isOn: $on)
+                .toggleStyle(.switch)
+        }
+        .animation(Motion.settle, value: on)
     }
 }
 
@@ -2074,8 +2103,7 @@ struct Pill: View {
                 .foregroundStyle(filled ? Palette.ground : tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(filled ? Palette.ink : (hovering ? Palette.hover : Palette.ground), in: Capsule())
-                .overlay(Capsule().strokeBorder(filled ? .clear : Palette.hairline, lineWidth: 1))
+                .background(filled ? Palette.ink : (hovering ? Palette.wash : Palette.hover), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
