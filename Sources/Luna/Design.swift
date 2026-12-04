@@ -935,33 +935,25 @@ private struct LunaSurface<S: Shape>: ViewModifier {
                 shape.fill(color.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.72 : 0.40), radius: 12, x: 0, y: 4)))
             } else {
                 let dark = scheme == .dark
-                let top: Color
-                let bottom: Color
-                let topRadius: CGFloat
-                let bottomRadius: CGFloat
-                let bottomOffset: CGFloat
-                switch depth {
-                case .raised:
-                    top = .white.opacity(dark ? 0.018 : 0.90)
-                    bottom = .black.opacity(dark ? 0.44 : 0.08)
-                    topRadius = 8; bottomRadius = 12; bottomOffset = -4
-                case .recessed:
-                    top = .black.opacity(dark ? 0.56 : 0.12)
-                    bottom = .white.opacity(dark ? 0.025 : 0.85)
-                    topRadius = 6; bottomRadius = 8; bottomOffset = -2
-                case .action:
-                    top = .white.opacity(dark ? 0.055 : 0.18)
-                    bottom = .black.opacity(dark ? 0.48 : 0.55)
-                    topRadius = 6; bottomRadius = 10; bottomOffset = -4
-                case .badge:
-                    top = .white.opacity(dark ? 0.045 : 0.20)
-                    bottom = .black.opacity(dark ? 0.46 : 0.22)
-                    topRadius = 4; bottomRadius = 4; bottomOffset = -2
-                }
-                shape.fill(color.shadow(.inner(color: top, radius: topRadius, x: 0, y: 2)).shadow(.inner(color: bottom, radius: bottomRadius, x: 0, y: bottomOffset)))
+                let lighting = lighting(dark: dark)
+                shape.fill(color.shadow(.inner(color: lighting.top, radius: lighting.topRadius, x: 0, y: 2)).shadow(.inner(color: lighting.bottom, radius: lighting.bottomRadius, x: 0, y: lighting.bottomOffset)))
             }
         }
     }
+    // Resolve outside the ViewBuilder: this is a value, not a view.
+    private func lighting(dark: Bool) -> (top: Color, bottom: Color, topRadius: CGFloat, bottomRadius: CGFloat, bottomOffset: CGFloat) {
+        switch depth {
+        case .raised:
+            return (.white.opacity(dark ? 0.018 : 0.90), .black.opacity(dark ? 0.44 : 0.08), 8, 12, -4)
+        case .recessed:
+            return (.black.opacity(dark ? 0.56 : 0.12), .white.opacity(dark ? 0.025 : 0.85), 6, 8, -2)
+        case .action:
+            return (.white.opacity(dark ? 0.055 : 0.18), .black.opacity(dark ? 0.48 : 0.55), 6, 10, -4)
+        case .badge:
+            return (.white.opacity(dark ? 0.045 : 0.20), .black.opacity(dark ? 0.46 : 0.22), 4, 4, -2)
+        }
+    }
+
 }
 extension View {
     func lunaSurface<S: Shape>(_ shape: S, _ color: Color, depth: LunaSurfaceDepth = .raised) -> some View {
