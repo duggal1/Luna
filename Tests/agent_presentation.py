@@ -148,6 +148,25 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
+        # A guessed personal handle cannot create a lease.
+        denied, error = client.tool("read_page", page="h1")
+        assert error and denied["error"]["code"] == "stale_page", denied
+        sv.cmd({"do": "agents", "action": "draw"})
+        stale = sv.cmd({"do": "agents", "action": "click", "on": "control", "stale": True})
+        assert stale.get("mode") == "background", stale
+        granted = sv.cmd({"do": "agents", "action": "click", "on": "control"})
+        assert granted.get("mode") == "control", granted
+        shared, error = client.tool("list_tabs")
+        assert not error, shared
+        personal_rows = [row for row in shared["tabs"] if row.get("scope") == "control"]
+        assert len(personal_rows) == 1 and personal_rows[0]["canDrive"] is True, shared
+        handle = personal_rows[0]["page"]
+        assert handle.startswith("h"), handle
+        changed, error = client.tool("click", page=handle, element="Change personal")
+        assert not error, changed
+        observed = sv.cmd({"do": "eval", "id": personal_id, "js": "document.querySelector('button').textContent"})
+        assert observed["value"] == "Personal changed", observed
+        assert human_tabs() == tabs
         # A dead child must not make the host silently execute agent commands.
         os.kill(after["workerPID"], signal.SIGKILL)
         for _ in range(100):
@@ -160,7 +179,7 @@ def main():
         assert error, failed
         assert human_tabs() == tabs
         print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
-                          "normalTabsUnchanged":True, "separateWorkerPID":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
+                          "normalTabsUnchanged":True, "separateWorkerPID":True, "explicitPersonalControl":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
     finally:
         if client:
             try:
