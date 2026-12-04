@@ -1638,7 +1638,7 @@ final class Preferences: ObservableObject {
         Scrollbars.fade = fades
         addressWidth = store.string(forKey: "address.width").flatMap(AddressWidth.init) ?? .small
         addressPlace = store.string(forKey: "address.place").flatMap(AddressPlace.init) ?? .side
-        glass = store.bool(forKey: "window.glass")
+        glass = (store.object(forKey: "window.glass") as? Bool) ?? true
         glassGrain = (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) } ?? 0.2
         glassClear = (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) } ?? 0.5
         glassStyle = store.string(forKey: "window.glass.style").flatMap(GlassStyle.init) ?? .frosted

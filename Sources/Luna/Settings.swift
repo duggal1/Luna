@@ -220,7 +220,7 @@ struct SettingsPanel: View {
                 .padding(.bottom, 10)
             ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
                 if index > 0 {
-                    Rectangle().fill(Palette.hairline).frame(height: 1)
+                    Color.clear.frame(height: 2)
                         .padding(.horizontal, 10).padding(.vertical, 7)
                 }
                 ForEach(block) { item in
@@ -241,7 +241,7 @@ struct SettingsPanel: View {
                 if let spot = spots[whiteAt ?? page] {
                     let frame = geo[spot]
                     Capsule()
-                        .fill(Palette.ink)
+                        .fill(Palette.nested.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                         // Searching, the counts say where to look: no white.
@@ -342,7 +342,7 @@ struct SettingsPanel: View {
                             .font(.system(size: 11))
                             .foregroundStyle(Palette.faint)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LunaPressStyle())
                 }
             }
             .padding(.horizontal, 9)
@@ -387,7 +387,7 @@ struct SettingsPanel: View {
                             .background(Palette.ground, in: Capsule())
                     }
                 }
-                .foregroundStyle(on ? Palette.actionInk : (hovering ? Palette.ink : Palette.muted))
+                .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink : Palette.muted))
                 .opacity(count == 0 ? 0.4 : 1)
                 .padding(.horizontal, 10)
                 .frame(height: 30)
@@ -400,7 +400,7 @@ struct SettingsPanel: View {
                 }
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .accessibilityAddTraits(on ? .isSelected : [])
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
@@ -580,7 +580,7 @@ struct SettingsPanel: View {
                     .padding(.leading, 2)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .accessibilityLabel(open ? "Hide advanced settings" : "Show advanced settings")
                 if open {
                     Card { rows(all.filter(shown), searched: false) }
@@ -678,7 +678,7 @@ struct SettingsPanel: View {
                     .padding(.leading, 2)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .help("Open General at Your earlier choices")
                 earlierChoices(mine)
             }
@@ -709,7 +709,7 @@ struct SettingsPanel: View {
                     .padding(.leading, 2)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .help("Open \(group.page.title) at \(group.title)")
                 Card { rows(byGroup[group.id] ?? [], searched: true) }
             }
@@ -1276,7 +1276,7 @@ struct SettingsPanel: View {
             // asks (Passkeys.wait), so the question is put from here.
             if !searched, prefs.passkeysPossible, prefs.passkeys, passkeyAccess == .notDetermined {
                 Rule()
-                SettingRow(icon: "lock.open", title: "Let Search use this Mac's passkeys",
+                SettingRow(icon: "lock.open", title: "Let Luna use this Mac's passkeys",
                            detail: "macOS asks once. Until then, sign-in fields offer no passkeys") {
                     Pill("Allow…") {
                         Passkeys.ask {
@@ -1412,7 +1412,7 @@ struct SettingsPanel: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Palette.faint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
             }
             .font(.system(size: 12.5))
             .foregroundStyle(Palette.ink)
@@ -1678,12 +1678,12 @@ struct SettingRow<Control: View>: View {
                                     .foregroundStyle(Palette.muted.opacity(0.8))
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(LunaPressStyle())
                             .help(more ?? "")
                             .accessibilityLabel("More about \(title)")
                         }
                     }
-                    if !detail.isEmpty {
+                    if !detail.isEmpty && (open || more == nil && detail.count <= 85) {
                         Text(detail)
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)
@@ -1757,7 +1757,7 @@ struct Pictures<Option: Hashable>: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
@@ -1941,7 +1941,7 @@ struct Segmented<Option: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.system(size: 12, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Palette.actionInk : Palette.muted)
+                        .foregroundStyle(chosen ? Palette.ink : Palette.muted)
                         .lineLimit(1)
                         .fixedSize(horizontal: !wide, vertical: false)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -1950,13 +1950,13 @@ struct Segmented<Option: Hashable>: View {
                         .background {
                             if chosen {
                                 Capsule()
-                                    .fill(Palette.action.shadow(.inner(color: .white.opacity(0.07), radius: 6, y: 2)))
+                                    .fill(Palette.nestedHover.shadow(.inner(color: .black.opacity(0.16), radius: 6, y: 2)))
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
@@ -2004,7 +2004,7 @@ struct Switch: View {
             withAnimation(Motion.settle) { on.toggle() }
         } label: {
             Capsule()
-                .fill((on ? Palette.action : Palette.control).shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
+                .fill((on ? Palette.safe.opacity(0.40) : Palette.nested).shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
                 .frame(width: 36, height: 22)
                 .overlay(alignment: on ? .trailing : .leading) {
                     Circle()
@@ -2013,7 +2013,7 @@ struct Switch: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .accessibilityRepresentation {
             Toggle(label, isOn: $on)
                 .toggleStyle(.switch)
@@ -2046,7 +2046,7 @@ struct Steps: View {
                     .frame(minWidth: 36)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .help("Back to \(label(home))")
             Step(icon: "plus", to: above) { value = $0 }
         }
@@ -2070,7 +2070,7 @@ struct Steps: View {
                     .background(hovering && to != nil ? Palette.hover : .clear, in: Circle())
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
             .disabled(to == nil)
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
@@ -2099,13 +2099,13 @@ struct Pill: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 11.5))
-                .foregroundStyle(filled ? Palette.actionInk : tint)
+                .foregroundStyle(tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .lunaSurface(Capsule(), filled ? Palette.action : (hovering ? Palette.wash : Palette.control), depth: filled ? .action : .recessed)
+                .lunaSurface(Capsule(), hovering ? Palette.nestedHover : (filled ? Palette.nested : Palette.nested), depth: filled ? .action : .recessed)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: hovering)
     }
@@ -2182,7 +2182,7 @@ private struct PermissionSiteRow: View {
             .contentShape(Rectangle())
             .background(hovering ? Palette.hover : .clear)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .padding(.leading, -SettingsPanel.listInset)
         .onHover { hovering = $0 }
         .accessibilityLabel("\(origin), \(count)")

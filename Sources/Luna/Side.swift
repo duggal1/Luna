@@ -416,9 +416,9 @@ struct SideBar: View {
             ZStack {
                 // On glass the window's ground shows through (Glass.swift).
                 if browser.columnGlass {
-                    GlassGround(prefs: prefs, look: browser.wash, frosted: true)
+                    LunaFrost(strong: true, withinWindow: true)
                 } else if browser.columnGround {
-                    onFrame ? Palette.frame : Palette.ground
+                    LunaFrost(strong: false, withinWindow: true)
                 }
                 if landing { greys.hover }
                 // The space's colour, if it has one: over the ground, so the
@@ -430,9 +430,6 @@ struct SideBar: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        }
-        .overlay(alignment: innerEdge) {
-            if !onFrame { Rectangle().fill(Palette.hairline).frame(width: 1) }
         }
         // A fixed width with icons only: nothing to pull. The strip keeps
         // its edge, to be pulled back out to titles.
@@ -2726,7 +2723,7 @@ struct Quiet: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: hovering)
     }
@@ -2763,7 +2760,7 @@ struct KeepLine: View {
                     .foregroundStyle(Palette.muted)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LunaPressStyle())
                 .shortcutHelp { "Close the tabs under the line. Pins and groups stay; \($0.display("file.reopen") ?? "Reopen Closed Tab") brings them all back." }
                 .transition(.opacity)
             }
@@ -2796,7 +2793,7 @@ struct Speaker: View {
                 .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .onHover { hovering = $0 }
         .help(tab.muted ? "Unmute Tab" : "Mute Tab")
         .animation(Motion.quick, value: hovering)
@@ -2829,8 +2826,8 @@ struct Door: View {
         Button {
             if opened { opened = false } else { act() }
         } label: {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
+            LunaPixelIcon(name: icon)
+                .frame(width: 13, height: 13)
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque
@@ -2845,7 +2842,7 @@ struct Door: View {
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LunaPressStyle())
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35).onEnded { _ in
                 guard let menu = held?() else { return }

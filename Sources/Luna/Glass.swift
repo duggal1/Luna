@@ -101,6 +101,7 @@ struct GlassGround: View {
             // down to the glass alone.
             material
             tint.opacity((1 - prefs.glassClear) * Self.mostTint)
+            if scheme == .dark { Color.black.opacity(0.54) }
             if prefs.glassGrain > 0 {
                 Image(nsImage: Grain.tile)
                     .resizable(resizingMode: .tile)
@@ -112,7 +113,7 @@ struct GlassGround: View {
     }
 
     @ViewBuilder private var material: some View {
-        if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *) {
+        if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *), scheme != .dark {
             LiquidGlass()
         } else {
             // The window's own ground leaves the page's card out of its blur
@@ -193,7 +194,8 @@ final class GlassPanes: NSView {
 
     static func pane() -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .underWindowBackground
+        view.material = .popover
+        view.isEmphasized = false
         view.blendingMode = .behindWindow
         view.state = .active
         return view

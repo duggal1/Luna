@@ -28,6 +28,9 @@ enum Palette {
     static let card = Color(nsColor: NS.card)
     static let action = Color(nsColor: NS.action)
     static let actionInk = Color.white
+    static let nested = Color(nsColor: NS.nested)
+    static let nestedHover = Color(nsColor: NS.nestedHover)
+    static let floatingCeiling = Color(nsColor: NS.floatingCeiling)
     /// Blue marks actual coding-agent activity, independent of the Mac's chosen accent.
     static let agentActivity = Color(nsColor: NS.agentActivity)
     /// Connection security: a connection nobody can read on the
@@ -39,18 +42,21 @@ enum Palette {
     /// ink, a window's background — which want an NSColor and keep it.
     enum NS {
         // Exact neutral sRGB surfaces; no colored tint in the browser chrome.
-        static let ground = tint(light: (245.0 / 255, 248.0 / 255, 247.0 / 255), dark: (10.0 / 255, 10.0 / 255, 10.0 / 255))
+        static let ground = tint(light: (245.0 / 255, 248.0 / 255, 247.0 / 255), dark: (0, 0, 0))
         static let ink = pair(0, 245.0 / 255)
         static let muted = pair(82.0 / 255, 163.0 / 255)
-        static let faint = pair(211.0 / 255, 82.0 / 255)
+        static let faint = pair(145.0 / 255, 140.0 / 255)
         static let hairline = pair(230.0 / 255, 38.0 / 255)
-        static let wash = pair(233.0 / 255, 5.0 / 255)
-        static let hover = pair(241.0 / 255, 20.0 / 255)
+        static let wash = pair(233.0 / 255, 16.0 / 255)
+        static let hover = pair(233.0 / 255, 16.0 / 255)
         static let frame = pair(250.0 / 255, 0)
         static let control = pair(241.0 / 255, 10.0 / 255)
-        static let raised = pair(1, 23.0 / 255)
-        static let card = pair(1, 16.0 / 255)
-        static let action = pair(26.0 / 255, 0)
+        static let raised = pair(1, 19.0 / 255)
+        static let card = pair(1, 10.0 / 255)
+        static let action = pair(26.0 / 255, 10.0 / 255)
+        static let nested = pair(241.0 / 255, 16.0 / 255)
+        static let nestedHover = pair(233.0 / 255, 20.0 / 255)
+        static let floatingCeiling = pair(1, 23.0 / 255)
         static let agentActivity = tint(light: (37.0 / 255, 99.0 / 255, 235.0 / 255),
                                         dark: (96.0 / 255, 165.0 / 255, 250.0 / 255))
         /// The resting traffic lights, drawn by hand when the app is behind.
@@ -243,7 +249,7 @@ enum Metrics {
     /// window's edges (and from the column, folded away), and its corners
     /// this round.
     static let cardGap: CGFloat = 8
-    static let cardRadius: CGFloat = 10
+    static let cardRadius: CGFloat = 16
 
     /// The page's outline on its card: round at all four corners, or at the
     /// bottom two only when the row above the page is inside the card with
@@ -537,12 +543,12 @@ enum Motion {
     }
 
     static var quick: Animation? {
-        reduced ? nil : .easeOut(duration: 0.14)
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.12)
     }
 
     /// How far a tab gives while it is pressed (see Give): enough to feel
     /// under the pointer, about 3 points on a pill and 7 on a column row.
-    static let give: CGFloat = 0.97
+    static let give: CGFloat = 0.98
 
     /// The folded column or strip coming out over the page, and going back.
     /// On glide it was slow both ways, next to Arc and Dia timed frame by
@@ -714,9 +720,9 @@ extension View {
 private struct PopoverGround: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            content.background(Palette.ground)
+            content.background { LunaFrost(strong: true) }
         } else {
-            content.presentationBackground(Palette.ground)
+            content.presentationBackground(Palette.raised)
         }
     }
 }
@@ -911,8 +917,8 @@ private struct LunaSurface<S: Shape>: ViewModifier {
     let depth: LunaSurfaceDepth
     func body(content: Content) -> some View {
         let dark = scheme == .dark
-        let top: Color = depth == .recessed ? .black.opacity(dark ? 0.72 : 0.07) : .white.opacity(dark ? 0.025 : (depth == .action ? 0.18 : 0.90))
-        let bottom: Color = depth == .recessed ? .white.opacity(dark ? 0.025 : 0.90) : .black.opacity(dark ? 0.54 : (depth == .action ? 0.55 : 0.05))
+        let top: Color = depth == .recessed ? .black.opacity(dark ? 0.24 : 0.07) : .white.opacity(dark ? (depth == .action ? 0.06 : 0.035) : (depth == .action ? 0.18 : 0.90))
+        let bottom: Color = depth == .recessed ? .white.opacity(dark ? 0.025 : 0.90) : .black.opacity(dark ? 0.24 : (depth == .action ? 0.55 : 0.05))
         return content.background {
             shape.fill(color.shadow(.inner(color: top, radius: 6, x: 0, y: 2)).shadow(.inner(color: bottom, radius: 8, x: 0, y: -3)))
         }
