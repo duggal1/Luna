@@ -4,6 +4,11 @@ on:
     paths:
       - 'Sources/Luna/Settings.swift'
       - 'Sources/Luna/Design.swift'
+      - 'Sources/Luna/LunaInteraction.swift'
+      - 'Sources/Luna/LunaMetallicWelcomeMark.swift'
+      - 'Sources/Luna/Side.swift'
+      - 'Assets/Sounds/**'
+      - 'Tests/luna_ux_contract.py'
       - 'Tests/settings_layout.py'
       - '.github/workflows/settings-surface.yml'
 permissions:
@@ -14,5 +19,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - run: python3 Tests/luna_ux_contract.py
       - run: ./build.sh debug
       - run: python3 Tests/settings_layout.py

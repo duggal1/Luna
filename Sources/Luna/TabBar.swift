@@ -1087,6 +1087,7 @@ private struct TabPill: View, Equatable {
         // once. Change Letter in the menu covers the rest.
         .modifier(OneClick(double: live && pinned) {
             guard TabClick.flags.intersection([.command, .shift, .option]).isEmpty else { return }
+            LunaSounds.press()
             browser.clearTabSelection()
             if live && pinned {
                 browser.goHome(tab)
@@ -1099,7 +1100,10 @@ private struct TabPill: View, Equatable {
         .modifier(ModifiedTabClick { if !editing { browser.extendTabSelection(to: tab, modifiers: $0) } })
         .modifier(OptionClick { if !editing { browser.optionClick(tab) } })
         .overlay { MiddleClick(act: close) }
-        .onHover { hovering = $0 }
+        .onHover { over in
+            if over && !hovering && !editing { LunaSounds.hover() }
+            hovering = over
+        }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: close) }
         .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close) } }
         .lunaPointer()

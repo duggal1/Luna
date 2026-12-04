@@ -72,22 +72,32 @@ final class LunaSounds: ObservableObject {
     static let shared = LunaSounds()
     static let key = "luna.interfaceSounds"
     @Published var enabled: Bool {
-        didSet { Store.settings.set(enabled, forKey: Self.key) }
+        didSet {
+            Store.settings.set(enabled, forKey: Self.key)
+            if enabled { prepare() } else { players.values.forEach { $0.stop() } }
+        }
     }
     private var players: [String: AVAudioPlayer] = [:]
     private var lastHover = Date.distantPast
-    private init() { enabled = Store.settings.bool(forKey: Self.key) }
-
-    static func press() { shared.play("click-soft-contact", volume: 0.28) }
-    static func hover() {
-        let selfRef = shared
-        guard Date().timeIntervalSince(selfRef.lastHover) > 0.08 else { return }
-        selfRef.lastHover = Date()
-        selfRef.play("classic-hover", volume: 0.10)
+    private init() {
+        enabled = Store.settings.object(forKey: Self.key) as? Bool ?? true
+        if enabled { prepare() }
     }
 
-    private func play(_ name: String, volume: Float) {
-        guard enabled else { return }
+    private func prepare() {
+        _ = player("click-soft-contact", volume: 0.52)
+        _ = player("classic-hover", volume: 0.22)
+    }
+
+    static func press() { shared.play("click-soft-contact", volume: 0.52) }
+    static func hover() {
+        let selfRef = shared
+        guard selfRef.enabled, Date().timeIntervalSince(selfRef.lastHover) > 0.12 else { return }
+        selfRef.lastHover = Date()
+        selfRef.play("classic-hover", volume: 0.22)
+    }
+
+    private func player(_ name: String, volume: Swift.Float) -> AVAudioPlayer? {
         if players[name] == nil,
            let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Sounds"),
            let player = try? AVAudioPlayer(contentsOf: url) {
@@ -95,7 +105,11 @@ final class LunaSounds: ObservableObject {
             player.prepareToPlay()
             players[name] = player
         }
-        guard let player = players[name] else { return }
+        return players[name]
+    }
+
+    private func play(_ name: String, volume: Swift.Float) {
+        guard enabled, let player = player(name, volume: volume) else { return }
         player.currentTime = 0
         player.play()
     }
@@ -107,6 +121,7 @@ struct LunaPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .environment(\.lunaSurfacePressed, configuration.isPressed && enabled)
             .scaleEffect(configuration.isPressed && !reduced ? 0.98 : 1)
             .opacity(enabled ? 1 : 0.40)
             .animation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)

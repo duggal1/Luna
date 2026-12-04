@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'Sources/Luna/AgentCursor.swift'
+      - 'Sources/Luna/LunaStandardCursor.swift'
+      - 'Tests/LunaTests/LunaStandardCursorTests.swift'
+      - 'Tests/LunaTests/LunaMobileFrameTests.swift'
       - 'Sources/Luna/FinrowCursorPaths.swift'
       - 'Sources/Luna/CursorReferenceArt.swift'
       - 'Sources/Luna/AgentCursorAppearanceControls.swift'
@@ -25,7 +28,7 @@ jobs:
       - name: Verify cursor geometry and render all modes
         run: |
           mkdir -p "$RUNNER_TEMP/luna-cursors"
-          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-cursors" swift test --filter 'AgentCursorTests|SettingsIndexTests'
+          SEARCH_RENDER_DIR="$RUNNER_TEMP/luna-cursors" swift test --filter 'AgentCursorTests|SettingsIndexTests|LunaStandardCursorTests|LunaMobileFrameTests|LunaPaletteTests'
       - name: Upload cursor appearance evidence
         if: always()
         uses: actions/upload-artifact@v4

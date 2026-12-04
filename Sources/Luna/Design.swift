@@ -910,17 +910,35 @@ struct CardClip: ViewModifier, Animatable {
 
 // Diffuse internal lighting; no exterior elevation.
 enum LunaSurfaceDepth { case raised, recessed, action }
+private struct LunaSurfacePressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+extension EnvironmentValues {
+    var lunaSurfacePressed: Bool {
+        get { self[LunaSurfacePressedKey.self] }
+        set { self[LunaSurfacePressedKey.self] = newValue }
+    }
+}
 private struct LunaSurface<S: Shape>: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.lunaSurfacePressed) private var pressed
     let shape: S
     let color: Color
     let depth: LunaSurfaceDepth
+
     func body(content: Content) -> some View {
-        let dark = scheme == .dark
-        let top: Color = depth == .recessed ? .black.opacity(dark ? 0.24 : 0.07) : .white.opacity(dark ? (depth == .action ? 0.06 : 0.035) : (depth == .action ? 0.18 : 0.90))
-        let bottom: Color = depth == .recessed ? .white.opacity(dark ? 0.025 : 0.90) : .black.opacity(dark ? 0.24 : (depth == .action ? 0.55 : 0.05))
-        return content.background {
-            shape.fill(color.shadow(.inner(color: top, radius: 6, x: 0, y: 2)).shadow(.inner(color: bottom, radius: 8, x: 0, y: -3)))
+        content.background {
+            if !enabled || color == .clear {
+                shape.fill(color)
+            } else if pressed {
+                shape.fill(color.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.72 : 0.40), radius: 12, x: 0, y: 4)))
+            } else {
+                let dark = scheme == .dark
+                let top: Color = depth == .recessed ? .black.opacity(dark ? 0.36 : 0.07) : .white.opacity(dark ? 0.012 : (depth == .action ? 0.18 : 0.90))
+                let bottom: Color = depth == .recessed ? .white.opacity(dark ? 0.012 : 0.90) : .black.opacity(dark ? 0.44 : (depth == .action ? 0.55 : 0.05))
+                shape.fill(color.shadow(.inner(color: top, radius: 8, x: 0, y: 2)).shadow(.inner(color: bottom, radius: 12, x: 0, y: -4)))
+            }
         }
     }
 }

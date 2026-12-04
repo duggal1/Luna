@@ -1743,15 +1743,8 @@ struct Pictures<Option: Hashable>: View {
                         picture
                             .frame(width: 76, height: 50)
                             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(Palette.hairline, lineWidth: 1)
-                            )
-                            .padding(3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                    .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2)
-                            )
+                            .padding(5)
+                            .lunaSurface(RoundedRectangle(cornerRadius: 12, style: .continuous), on ? Palette.nestedHover : Palette.card)
                         Text(title)
                             .font(.system(size: 11.5, weight: on ? .medium : .regular))
                             .foregroundStyle(on ? Palette.ink : Palette.muted)
@@ -1859,10 +1852,9 @@ private struct CardPicture: View {
             .padding(.top, 8)
             .padding(.leading, card ? 0 : 5)
             .frame(width: card ? 17 : 22, alignment: .leading)
-            if !card { Rectangle().fill(Palette.hairline).frame(width: 1) }
+            if !card { Color.clear.frame(width: 2) }
             RoundedRectangle(cornerRadius: card ? 4 : 0, style: .continuous)
-                .fill(Palette.ground)
-                .shadow(color: .black.opacity(card ? 0.12 : 0), radius: 1.5, y: 0.5)
+                .fill(Palette.ground.shadow(.inner(color: .black.opacity(card ? 0.12 : 0), radius: 4, y: 2)))
         }
         .padding(card ? 5 : 0)
         .background(card ? Palette.wash : Palette.ground)
@@ -2103,7 +2095,7 @@ struct Pill: View {
                 .foregroundStyle(tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .lunaSurface(Capsule(), hovering ? Palette.nestedHover : (filled ? Palette.nested : Palette.nested), depth: filled ? .action : .recessed)
+                .lunaSurface(Capsule(), hovering ? Palette.nestedHover : Palette.nested, depth: filled ? .action : .recessed)
                 .contentShape(Capsule())
         }
         .buttonStyle(LunaPressStyle())

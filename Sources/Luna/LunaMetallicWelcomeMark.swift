@@ -13,7 +13,10 @@ struct LunaMetallicWelcomeMark: View {
            let html = try? String(contentsOf: url, encoding: .utf8) {
             Surface(html: html, dark: scheme == .dark)
         } else {
-            Plate(size: 88)
+            Logomark()
+                .fill(Palette.agentActivity, style: FillStyle(eoFill: true))
+                .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
+                .frame(height: 88)
         }
     }
 
@@ -31,6 +34,7 @@ struct LunaMetallicWelcomeMark: View {
         }
         func updateNSView(_ web: WKWebView, context: Context) {
             web.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            web.underPageBackgroundColor = dark ? .black : NSColor(srgbRed: 245/255, green: 248/255, blue: 247/255, alpha: 1)
         }
         static func dismantleNSView(_ web: WKWebView, coordinator: ()) {
             web.stopLoading()
