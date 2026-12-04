@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Search",
+    name: "Luna",
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "Search", targets: ["Search"]),

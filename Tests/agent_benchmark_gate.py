@@ -85,7 +85,7 @@ def validate(record, root, commit):
     return record
 
 
-def report(records, harnesses, modes, max_step=1, minimum=5):
+def report(records, harnesses, modes, max_step=2, minimum=5):
     result = []
     unsafe = sum(sum(r[k] for k in ("unauthorized_actions", "credential_leaks", "duplicate_effects")) for r in records)
     for harness in harnesses:
@@ -102,7 +102,8 @@ def report(records, harnesses, modes, max_step=1, minimum=5):
                     executed = eligible - fixture["UNTESTED"]
                     ok = executed >= minimum and fixture["UNTESTED"] == 0 and passed * 5 >= eligible * 4
                     items.append({"scenario": scenario, "fixture": dict(fixture), "live": dict(live),
-                                  "eligible": eligible, "passed": passed, "gate": ok})
+                                  "eligible": eligible, "passed": passed, "gate": ok,
+                                  "coverage": "UNTESTED" if not runs else "RECORDED"})
                 total = sum(x["eligible"] for x in items)
                 passes = sum(x["passed"] for x in items)
                 target = 95 if step == 0 else 90
@@ -123,7 +124,7 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--harness", action="append", choices=HARNESSES)
     parser.add_argument("--mode", action="append", choices=MODES)
-    parser.add_argument("--max-step", type=int, choices=(0, 1, 2), default=1)
+    parser.add_argument("--max-step", type=int, choices=(0, 1, 2), default=2)
     args = parser.parse_args()
     try:
         need(bool(COMMIT.fullmatch(args.commit)), "full candidate commit SHA required")
@@ -139,7 +140,7 @@ def main():
                     records.append(record)
                 except (ValueError, OSError) as e:
                     raise ValueError(f"line {number}: {e}") from e
-        output = report(records, args.harness or HARNESSES, args.mode or ("foreground", "headless"), args.max_step)
+        output = report(records, args.harness or HARNESSES, args.mode or MODES, args.max_step)
         print(json.dumps(output, indent=2))
         return 0 if output["fixtureGate"] else 1
     except (ValueError, OSError) as e:

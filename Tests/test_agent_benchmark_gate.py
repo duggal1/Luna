@@ -57,6 +57,15 @@ class EvidenceGate(unittest.TestCase):
         item = validate(self.record(), self.root, self.commit)
         self.assertFalse(report([item], ["codex"], ["headless"], 0)["fixtureGate"])
 
+    def test_default_report_requires_all_three_steps_and_modes(self):
+        from agent_benchmark_gate import MODES
+        result = report([], ["codex"], MODES)
+        self.assertFalse(result["fixtureGate"])
+        self.assertEqual(len(result["groups"]), 9)
+        self.assertEqual({group["step"] for group in result["groups"]}, {0, 1, 2})
+        self.assertTrue(all(item["coverage"] == "UNTESTED"
+                            for group in result["groups"] for item in group["scenarios"]))
+
     def test_full_fixture_gate_not_live_gate(self):
         items = []
         for scenario in SCENARIOS[0]:

@@ -944,7 +944,7 @@ TOOLS = [
         (
             "Any other ./bench socket request on this session's world, for testing Search itself: an object such "
             'as {"do": "split", "action": "state"}. A page handle in "id" is turned into its tab. '
-            "See ./bench help and skill/search-bench/SKILL.md."
+            "See ./bench help and skill/luna-bench/SKILL.md."
         ),
         {
             "type": "object",
