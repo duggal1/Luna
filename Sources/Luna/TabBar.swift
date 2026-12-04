@@ -1118,7 +1118,7 @@ private struct TabPill: View, Equatable {
             withAnimation(.easeOut(duration: 0.5)) { shake = 1 }
         }
         // Arriving and leaving from the strip rather than from nowhere.
-        .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+        .transition(Motion.tabTransition)
     }
 
     @ViewBuilder
@@ -2336,7 +2336,7 @@ struct Give: ViewModifier {
     let pressed: Bool
 
     func body(content: Content) -> some View {
-        content.animation(pressed ? Motion.quick : Motion.settle) {
+        content.animation(pressed ? Motion.tabPress : Motion.tabRelease) {
             $0.scaleEffect(pressed && !Motion.reduced ? Motion.give : 1)
         }
     }

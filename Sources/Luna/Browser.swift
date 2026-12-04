@@ -5256,16 +5256,16 @@ final class Browser: NSObject, ObservableObject {
         typed = ""
     }
 
-    func newTab() {
+    func newTab(forceNew: Bool = false) {
         if websitePopup {
-            if active?.shy == true { tabDestination.newShyTab() } else { tabDestination.newTab() }
+            if active?.shy == true { tabDestination.newShyTab(forceNew: forceNew) } else { tabDestination.newTab(forceNew: forceNew) }
             return
         }
         // On a private tab, a new one is private too: ⌘T from a page that
         // keeps nothing and landing on one that keeps everything is how a
         // private search ends up in the history.
         if active?.shy == true {
-            newShyTab()
+            newShyTab(forceNew: forceNew)
             return
         }
         // An extension's new tab page, if one asked and you said yes. One
@@ -5288,7 +5288,7 @@ final class Browser: NSObject, ObservableObject {
         // repeated ⌘T must not leave a row of identical empty tabs. Never
         // one in a group: ⌘T's tab is in none, and an empty tab left in a
         // group took the page typed next into it (#1151).
-        if let blank = tabs.last(where: { $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
+        if !forceNew, let blank = tabs.last(where: { $0.isBlank && !$0.bench && !$0.shy && split(for: $0) == nil
                                           && !(prefs.usesTabGroups && group(of: $0) != nil) }) {
             placeBlank(blank)
             if activeID != blank.id { leaving() }
@@ -5500,6 +5500,26 @@ final class Browser: NSObject, ObservableObject {
     /// History and the rest are tabs of their own, as in Chrome, and ⌘W on
     /// one closes it. Escape puts things away in the same order, so the two
     /// keys agree on what is in front.
+    /// Keyboard new tabs are real tabs even when a blank already exists.
+    /// The plus button can still use the user's floating-search preference.
+    func keyboardNewTab() {
+        comeBackIfShut()
+        if launching { dismiss() }
+        LunaSounds.press()
+        newTab(forceNew: true)
+    }
+
+    /// An intentional hold clears ordinary tabs in this window, never
+    /// escalates to closing the window or removing saved pins. A discrete
+    /// key press retains the normal Close Tab semantics.
+    func keyboardRepeatClose() {
+        guard !shut, let tab = active, tab.pin == nil, !tab.bench, !tab.agent,
+              !(tabs.count == 1 && tab.isBlank) else { return }
+        if launching { dismiss(); return }
+        LunaSounds.press()
+        closeFront()
+    }
+
     func closeFront() {
         // The floating new tab is the thing in front: ⌘W takes it away and
         // leaves the page under it.
@@ -7362,8 +7382,8 @@ final class Browser: NSObject, ObservableObject {
 
     /// ⌘⇧N. A tab that keeps nothing — its own cookies, its own sign-ins, no
     /// history, and no place in tomorrow's session.
-    func newShyTab() {
-        if websitePopup { tabDestination.newShyTab(); return }
+    func newShyTab(forceNew: Bool = false) {
+        if websitePopup { tabDestination.newShyTab(forceNew: forceNew); return }
         // With every window closed, ⇧⌘N brings the closed window back, and a
         // window that held nothing but an empty tab came back with it beside
         // the private one: two tabs, the regular one first (idea 1415). Only
@@ -7373,7 +7393,7 @@ final class Browser: NSObject, ObservableObject {
         comeBackIfShut()
         // Never two empty private tabs, as ⌘T never makes two empty ones:
         // one already open is moved to the chosen position.
-        if let blank = tabs.last(where: { $0.isBlank && $0.shy && !$0.bench && split(for: $0) == nil }) {
+        if !forceNew, let blank = tabs.last(where: { $0.isBlank && $0.shy && !$0.bench && split(for: $0) == nil }) {
             placeBlank(blank)
             if activeID != blank.id { leaving() }
             activeID = blank.id

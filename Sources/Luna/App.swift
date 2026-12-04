@@ -99,7 +99,7 @@ struct SearchApp: App {
                         Button("New Profile…") { ProfileMenu.askNew() }
                     }
                 }
-                Button("New Tab") { browser.launch() }
+                Button("New Tab") { browser.keyboardNewTab() }
                     .shortcut("file.newTab")
                 Button("New Private Tab") { browser.newShyTab() }
                     .shortcut("file.newPrivateTab")
@@ -1712,10 +1712,10 @@ struct ContentView: View {
             // find bar, the field, or a full screen's Esc twice.
             if PointerLock.shared.escape(event) { return event }
             if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.mobilePreview") {
-                browser.toggleMobilePreview(); return nil
+                if !event.isARepeat { browser.toggleMobilePreview() }; return nil
             }
             if let combo = KeyCombo(event: event), combo == ShortcutStore.shared.key(for: "view.fold") {
-                browser.toggleFold(forceVisibility: true); return nil
+                if !event.isARepeat { browser.toggleFold(forceVisibility: true) }; return nil
             }
             if let combo = KeyCombo(event: event) {
                 if combo == ShortcutStore.shared.key(for: "tabs.next") { browser.step(1); return nil }
@@ -1745,6 +1745,7 @@ struct ContentView: View {
             }
             // A key typed while the field is on its way is the field's (holdKey),
             // Escape in a full-screen window included.
+            if takeHeldTabKey(event) { return nil }
             if browser.holdKey(event) { return nil }
             // Escape in this window while it is itself in macOS full screen
             // (the green button, ⌃⌘F). Nothing in Search wanting it, it went
@@ -1800,6 +1801,7 @@ struct ContentView: View {
     /// that a window closed for good takes its monitor and hook with it
     /// (see `forget`), and they no longer hold its browser.
     private static var monitors: [ObjectIdentifier: Any] = [:]
+    private static var heldTabKeys = LunaHeldTabKeys()
 
     /// The browser whose monitor takes a popup window's keys: the window in
     /// front that isn't a popup, or else the first that still listens.
@@ -1955,6 +1957,31 @@ struct ContentView: View {
         18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9, 29: 0,
     ]
 
+    /// Route repeatable tab commands before the address field can swallow a
+    /// repeat. Both the live event monitor and benchmark key hook use this.
+    private func takeHeldTabKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown,
+              event.window?.sheetParent == nil, NSApp.modalWindow == nil,
+              LittleWindow.owning(event.window) == nil, !(event.window is LauncherPanel),
+              !browser.isPopup, !ShortcutStore.shared.recording,
+              !browser.welcoming, browser.asking == nil,
+              let combo = KeyCombo(event: event),
+              let action = LunaHeldTabKeys.Action.allCases.first(where: {
+                  ShortcutStore.shared.key(for: $0.rawValue) == combo
+              }) else { return false }
+        let accepted = Self.heldTabKeys.accept(action: action, owner: ObjectIdentifier(browser),
+            keyCode: event.keyCode, repeated: event.isARepeat, now: event.timestamp)
+        guard accepted else { return true }
+        if browser.tabSwitcher.active { browser.tabSwitcher.cancel() }
+        switch action {
+        case .new: browser.keyboardNewTab()
+        case .close:
+            if event.isARepeat { browser.keyboardRepeatClose() } else { browser.closeFront() }
+        case .reopen: browser.reopen()
+        }
+        return true
+    }
+
     private func take(_ event: NSEvent) -> Bool {
         // A question hanging from the window (Ask) answers its own keys. Esc
         // there is its Cancel: taken here, it closed the panel under it and
@@ -1972,7 +1999,7 @@ struct ContentView: View {
         // dismisses its permission question.
         if let popup = Browsers.browser(for: event.window), popup.isPopup {
             if popup.websitePopup, let combo = KeyCombo(event: event) {
-                if combo == ShortcutStore.shared.key(for: "file.newTab") { popup.newTab(); return true }
+                if combo == ShortcutStore.shared.key(for: "file.newTab") { if !event.isARepeat { popup.newTab() }; return true }
                 if combo == ShortcutStore.shared.key(for: "file.newPrivateTab") { popup.newShyTab(); return true }
             }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -1981,11 +2008,12 @@ struct ContentView: View {
                 return true
             }
             guard event.shortcutCharacters == "w", flags == .command else { return false }
-            popup.window?.performClose(nil)
+            if !event.isARepeat { popup.window?.performClose(nil) }
             return true
         }
         // A key being typed into Settings › Shortcuts is for the box.
         guard !ShortcutStore.shared.recording else { return false }
+        if takeHeldTabKey(event) { return true }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = event.shortcutCharacters
         // ⌃Tab, or the key Settings › Shortcuts gave the switcher instead,
@@ -2306,7 +2334,7 @@ struct ContentView: View {
         case "t" where !shifted:
             // Held down, the field stays as the press left it: its repeats
             // would put it away and raise it again, over and over.
-            if !event.isARepeat { browser.launch() }
+            browser.keyboardNewTab()
         case "t" where shifted:
             browser.reopen()
         case "c" where shifted:
@@ -2410,9 +2438,9 @@ struct ContentView: View {
         case "0":
             browser.resetZoom()
         case "w" where !shifted:
-            browser.closeFront()
+            if !event.isARepeat { browser.closeFront() }
         case "w" where shifted:
-            browser.closeWindow()
+            if !event.isARepeat { browser.closeWindow() }
         case "l" where !shifted:
             // Held down, the field stays up: its repeats would put it away
             // and raise it again, over and over.
