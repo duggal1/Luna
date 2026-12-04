@@ -964,13 +964,13 @@ private struct LunaSurface<S: Shape>: ViewModifier {
     private func lighting(dark: Bool) -> (top: Color, bottom: Color, topRadius: CGFloat, bottomRadius: CGFloat, bottomOffset: CGFloat) {
         switch depth {
         case .raised:
-            return (.white.opacity(dark ? 0.018 : 0.90), .black.opacity(dark ? 0.44 : 0.08), 8, 12, -4)
+            return (.white.opacity(dark ? 0.042 : 0.90), .black.opacity(dark ? 0.44 : 0.08), 8, 12, -4)
         case .recessed:
-            return (.black.opacity(dark ? 0.56 : 0.12), .white.opacity(dark ? 0.025 : 0.85), 6, 8, -2)
+            return (.black.opacity(dark ? 0.56 : 0.12), .white.opacity(dark ? 0.065 : 0.85), 6, 8, -2)
         case .action:
-            return (.white.opacity(dark ? 0.055 : 0.18), .black.opacity(dark ? 0.48 : 0.55), 6, 10, -4)
+            return (.white.opacity(dark ? 0.09 : 0.18), .black.opacity(dark ? 0.48 : 0.55), 6, 10, -4)
         case .badge:
-            return (.white.opacity(dark ? 0.045 : 0.20), .black.opacity(dark ? 0.46 : 0.22), 4, 4, -2)
+            return (.white.opacity(dark ? 0.085 : 0.20), .black.opacity(dark ? 0.46 : 0.22), 4, 4, -2)
         }
     }
 
