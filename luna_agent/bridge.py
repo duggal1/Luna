@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Search you have open, for a coding agent: an MCP server over stdio.
 
-    claude mcp add search -- /path/to/Search/search-mcp
-    codex mcp add search -- /path/to/Search/search-mcp
+    claude mcp add search -- /path/to/Search/luna-mcp
+    codex mcp add search -- /path/to/Search/luna-mcp
 
 Turn on Settings › About › Developer › "Let coding agents use Search" first.
 Search then listens on agent.sock in its own folder, for this user only, and
@@ -31,7 +31,7 @@ would send it, so each meets the same checks and the same pace; elements by
 handle, by the words they say, or by a CSS selector; only what read steps
 ask for comes back.
 
-    search-mcp --world NAME    a test world's Search (SEARCH_PROBE=NAME)
+    luna-mcp --world NAME    a test world's Search (SEARCH_PROBE=NAME)
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ class Refusal(Exception):
 
 
 def log(*words):
-    print("search-mcp:", *words, file=sys.stderr, flush=True)
+    print("luna-mcp:", *words, file=sys.stderr, flush=True)
 
 
 # MARK: - the connection

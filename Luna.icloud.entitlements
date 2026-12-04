@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- Search.passkeys.entitlements, and iCloud: what build.sh signs with
+  <!-- Luna.passkeys.entitlements, and iCloud: what build.sh signs with
        when Search.provisionprofile carries the iCloud container as well as
        the passkey entitlement. Keep the first part the same as that file. -->
   <key>com.apple.security.device.camera</key><true/>

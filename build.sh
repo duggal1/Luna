@@ -213,10 +213,10 @@ mv "$APP/Contents/MacOS/$NAME.sdk" "$APP/Contents/MacOS/$NAME"
 # and titles. The plist below points to it.
 AGENT="$APP/Contents/Resources/agent"
 mkdir -p "$AGENT/luna_agent" "$AGENT/skill"
-cp luna search-mcp "$AGENT/"
+cp luna luna-mcp "$AGENT/"
 cp luna_agent/*.py "$AGENT/luna_agent/"
 cp -R skill/luna-browser "$AGENT/skill/"
-cp Search.sdef "$APP/Contents/Resources/"
+cp Luna.sdef "$APP/Contents/Resources/"
 
 # Symbols stay out of the app. The linker leaves every function's name and a
 # map back to the source in the binary — 15,000 entries, more than half of
@@ -285,7 +285,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>© Office Commun · Luna</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleScriptEnabled</key><true/>
-  <key>OSAScriptingDefinition</key><string>Search.sdef</string>
+  <key>OSAScriptingDefinition</key><string>Luna.sdef</string>
   <!-- Handoff of web pages (Handoff.swift): a page picked up from another
        device opens here when Search is the default browser. -->
   <key>NSUserActivityTypes</key>
@@ -353,7 +353,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
        not browsed for, and that list is only for browsing. Chrome lists
        one, _googlecast._tcp, for casting; Safari, part of macOS, needs none. -->
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Search uses the local network to open pages on devices and servers in your home or office, such as .local addresses.</string>
+  <string>Luna uses the local network to open pages on devices and servers in your home or office, such as .local addresses.</string>
   <!-- A browser is asked for these by the pages it shows, not by itself. macOS
        still wants a sentence to put in its own prompt, and touching the APIs
        without one is a crash rather than a refusal. -->
@@ -398,7 +398,7 @@ IDENTITY="${SEARCH_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/
 # Developer ID provisioning profile that carries it. With the profile next to
 # this script, both go in; without it, the app is signed as before, because
 # a restricted entitlement with no profile behind it is an app that won't open.
-ENTITLEMENTS="Search.entitlements"
+ENTITLEMENTS="Luna.entitlements"
 # A release that ships without it loses passkeys and the keychain items the
 # entitled builds saved (1.0.6, build 202610241534, went out that way from a
 # worktree the git-ignored profile hadn't been copied into): ship refuses.
@@ -408,7 +408,7 @@ if [ "$STEP" = "ship" ] && [ ! -f "Search.provisionprofile" ] && [ -z "${SEARCH_
 fi
 if [ -f "Search.provisionprofile" ]; then
   cp "Search.provisionprofile" "$APP/Contents/embedded.provisionprofile"
-  ENTITLEMENTS="Search.passkeys.entitlements"
+  ENTITLEMENTS="Luna.passkeys.entitlements"
   echo "passkeys: profile embedded"
   # Sync with iCloud (ICloudSync.swift) needs the iCloud entitlements, and
   # those only open with a profile that carries the container: signed with
@@ -422,9 +422,9 @@ if [ -f "Search.provisionprofile" ]; then
   profile_has() { /usr/libexec/PlistBuddy -c "Print :Entitlements:$1" "$PROFILE_PLIST" >/dev/null 2>&1; }
   if /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.icloud-container-identifiers" "$PROFILE_PLIST" 2>/dev/null \
       | grep -q "iCloud.com.officecommun.search"; then
-    ENTITLEMENTS="build/Search.icloud.entitlements"
+    ENTITLEMENTS="build/Luna.icloud.entitlements"
     mkdir -p build
-    cp "Search.icloud.entitlements" "$ENTITLEMENTS"
+    cp "Luna.icloud.entitlements" "$ENTITLEMENTS"
     for key in com.apple.developer.icloud-container-environment com.apple.developer.aps-environment; do
       profile_has "$key" || /usr/libexec/PlistBuddy -c "Delete :$key" "$ENTITLEMENTS" >/dev/null
     done
