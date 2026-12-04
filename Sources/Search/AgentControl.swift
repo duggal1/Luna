@@ -1103,7 +1103,10 @@ final class AgentControl: ObservableObject {
 
     /// The dot goes to the tab it is working in now, and off the one before.
     private func work(on tab: Tab?, _ session: AgentSession) {
-        if session.workingOn !== tab || tab == nil { AgentCursor.shared.hide() }
+        if session.workingOn !== tab || tab == nil {
+            AgentCursor.shared.hide()
+            InteractionAudio.shared.invalidate()
+        }
         if let before = session.workingOn, before !== tab { before.agentWorking = false }
         session.workingOn = tab
         if let tab, !tab.agentWorking { tab.agentWorking = true }
@@ -1286,7 +1289,10 @@ final class AgentControl: ObservableObject {
                 guard live(session) else { throw AgentRefusal(code: "stopped", message: "Stopped in Search") }
                 PageRoom.shared.house(tab)
                 let since = Date(), before = tab.address
-                PageHands.key(tab.web, code: key.code, characters: key.characters, flags: key.flags)
+                if PageHands.key(tab.web, code: key.code, characters: key.characters, flags: key.flags) != nil,
+                   session.own.contains(tab.id) {
+                    InteractionAudio.shared.agent(.typing, on: tab.web)
+                }
                 settled(tab, session, since: since, from: before, timeout: 10, answer)
             case "scroll":
                 try located(request, session, browser, answer) { try self.scroll($0, session, browser, answer) }
@@ -1741,6 +1747,7 @@ final class AgentControl: ObservableObject {
                 guard PageHands.click(web, at: at, onDown: {
                     if session.own.contains(tab.id) {
                         AgentCursor.shared.show(web, at: at, mode: AgentPointerMode(css: seen["_agentClickStyle"] as? String), clicked: true)
+                        InteractionAudio.shared.agent(.click, on: web)
                     }
                 }) else {
                     answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
@@ -1793,13 +1800,21 @@ final class AgentControl: ObservableObject {
                 let web = tab.web
                 if web.window === PageRoom.shared.window { web.window?.makeFirstResponder(web) }
                 guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
-                PageHands.type(text, into: web)
+                let keys = PageHands.type(text, into: web)
+                if session.own.contains(tab.id) {
+                    InteractionAudio.shared.agent(keys.isEmpty ? .focus : .typing, on: web)
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     touch("verify", focused["want"] as? String) { finish($0) }
                 }
             }
         } else {
-            touch("set", text) { finish($0) }
+            touch("set", text) { out in
+                if out["verified"] as? Bool == true, session.own.contains(tab.id), let web = tab.built {
+                    InteractionAudio.shared.agent(.typing, on: web)
+                }
+                finish(out)
+            }
         }
     }
 

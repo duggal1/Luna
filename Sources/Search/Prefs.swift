@@ -333,6 +333,13 @@ final class Preferences: ObservableObject {
     static let agentsMark = SwitchMark(service: "com.officecommun.search.agents")
     /// Found on at launch without the mark, and put back to off.
     private(set) var agentsRefused = false
+    @Published var interactionSounds: InteractionSoundSettings {
+        didSet {
+            store.set(interactionSounds.encoded, forKey: InteractionSoundSettings.key)
+            InteractionAudio.shared.settingsChanged(interactionSounds)
+        }
+    }
+
     /// Presentation only. These choices cannot grant browser access.
     @Published var agentCursorStyle: AgentCursorStyle {
         didSet {
@@ -1593,6 +1600,7 @@ final class Preferences: ObservableObject {
         let agentsAsked = store.bool(forKey: "agents")
         let agentsAllowed = agentsAsked && (Store.testing || Preferences.agentsMark.given)
         agents = agentsAllowed
+        interactionSounds = InteractionSoundSettings.read(store.data(forKey: InteractionSoundSettings.key))
         agentCursorStyle = store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)) ?? .finrow
         agentCursorGlow = store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)) ?? .soft
         agentCursorVisible = store.object(forKey: "agents.cursor.visible") as? Bool ?? true
@@ -1959,6 +1967,8 @@ final class Preferences: ObservableObject {
     /// bool as launch reads them: any line, or none, is off, and that is
     /// written back.
     func reread() {
+        let sounds = InteractionSoundSettings.read(store.data(forKey: InteractionSoundSettings.key))
+        if interactionSounds != sounds { interactionSounds = sounds }
         take(\.agentCursorStyle, "agents.cursor.style", store.string(forKey: "agents.cursor.style").flatMap(AgentCursorStyle.init(rawValue:)), or: .finrow)
         take(\.agentCursorGlow, "agents.cursor.glow", store.string(forKey: "agents.cursor.glow").flatMap(AgentCursorGlow.init(rawValue:)), or: .soft)
         take(\.agentCursorVisible, "agents.cursor.visible", store.object(forKey: "agents.cursor.visible") as? Bool, or: true)

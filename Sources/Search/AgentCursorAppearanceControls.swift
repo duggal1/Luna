@@ -28,8 +28,7 @@ struct AgentCursorAppearanceControls: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.ink)
                 Spacer()
-                Switch(on: $prefs.agentCursorVisible)
-                    .accessibilityLabel("Show agent cursor")
+                Switch(on: $prefs.agentCursorVisible, title: "Show agent cursor")
             }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {

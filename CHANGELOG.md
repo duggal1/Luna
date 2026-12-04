@@ -11,6 +11,8 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+- Optional Verdant interaction sounds with per-event settings, previews and volume; quieter settings surfaces.
+
 - A blue, theme-aware cursor shows where a coding agent acts on a visible browser page, without moving the Mac's pointer.
 
 - Refined the native browser's white and near-black appearance, with readable neutral text, blue agent activity, and borderless agent controls. Permission prompts retain explicit Allow, Don't Allow and Stop behavior.

@@ -2806,6 +2806,7 @@ struct Speaker: View {
 /// A small square holding one symbol. Lit when what it opens is open.
 struct Door: View {
     @Environment(\.greys) private var greys
+    @Environment(\.isEnabled) private var enabled
     let icon: String
     var on = false
     var help = ""
@@ -2827,7 +2828,8 @@ struct Door: View {
 
     var body: some View {
         Button {
-            if opened { opened = false } else { act() }
+            if opened { opened = false }
+            else if enabled { InteractionAudio.shared.controls(.click); act() }
         } label: {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .medium))
@@ -2862,7 +2864,10 @@ struct Door: View {
         )
         // A right-click opens the same menu at once, as in Chrome.
         .overlay { if let held { RightClick(menu: held) } }
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            if inside && !hovering && enabled { InteractionAudio.shared.controls(.hover) }
+            hovering = inside && enabled
+        }
         .shortcutHelp(help, shortcut)
         .animation(Motion.quick, value: hovering)
         .animation(Motion.quick, value: on)

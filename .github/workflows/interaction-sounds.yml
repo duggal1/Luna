@@ -1,0 +1,24 @@
+name: Interaction sounds
+on:
+  pull_request:
+    paths:
+      - 'Sources/Search/InteractionAudio.swift'
+      - 'Sources/Search/InteractionSoundControls.swift'
+      - 'Sources/Search/VerdantSound.swift'
+      - 'Sources/Search/Prefs.swift'
+      - 'Sources/Search/Settings*.swift'
+      - 'Sources/Search/Stage.swift'
+      - 'Sources/Search/Side.swift'
+      - 'Sources/Search/AgentCursorAppearanceControls.swift'
+      - 'Sources/Search/AgentControl.swift'
+      - 'Tests/SearchTests/InteractionSoundTests.swift'
+      - '.github/workflows/interaction-sounds.yml'
+permissions:
+  contents: read
+jobs:
+  native-audio:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --filter 'InteractionSoundTests|SettingsIndexTests'

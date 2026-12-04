@@ -171,7 +171,6 @@ struct SettingsPanel: View {
     private var tabbed: some View {
         HStack(spacing: 0) {
             pages
-            Rectangle().fill(Palette.hairline).frame(width: 1)
             content
                 .padding(.top, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -198,10 +197,6 @@ struct SettingsPanel: View {
         }
         .frame(width: SettingsPanel.width, height: SettingsPanel.height)
         .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.16), radius: 34, y: 12)
         .onChange(of: page) { _, page in Store.settings.set(page.rawValue, forKey: "settings.page") }
@@ -225,8 +220,7 @@ struct SettingsPanel: View {
                 .padding(.bottom, 10)
             ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
                 if index > 0 {
-                    Rectangle().fill(Palette.hairline).frame(height: 1)
-                        .padding(.horizontal, 10).padding(.vertical, 7)
+                    Spacer().frame(height: 10)
                 }
                 ForEach(block) { item in
                     PageRow(page: item, on: !searching && (whiteAt ?? page) == item,
@@ -297,6 +291,9 @@ struct SettingsPanel: View {
         var body: some View {
             field
                 .onAppear { typed = text }
+                .onChange(of: focus.wrappedValue) { _, focused in
+                    if focused { InteractionAudio.shared.controls(.focus) }
+                }
                 // Gone before the keys paused (another tab gone to): what
                 // was typed is still what Settings keeps (#1655).
                 .onDisappear { if typed != text { pending?.cancel(); text = typed } }
@@ -371,7 +368,10 @@ struct SettingsPanel: View {
         @State private var hovering = false
 
         var body: some View {
-            Button(action: act) {
+            Button {
+                if !on { InteractionAudio.shared.controls(.click) }
+                act()
+            } label: {
                 HStack(spacing: 9) {
                     Image(systemName: page.icon)
                         .font(.system(size: 12, weight: .medium))
@@ -407,7 +407,10 @@ struct SettingsPanel: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
-            .onHover { hovering = $0 }
+            .onHover { inside in
+                if inside && !hovering && !on { InteractionAudio.shared.controls(.hover) }
+                hovering = inside
+            }
             .animation(Motion.quick, value: hovering)
         }
     }
@@ -940,6 +943,7 @@ struct SettingsPanel: View {
                 (look, look == .system ? "Auto" : look.title, AnyView(LookPicture(look: look)))
             }, selection: $prefs.look)
         case "agents.cursor": AgentCursorAppearanceControls(prefs: prefs)
+        case "interaction.sounds": InteractionSoundControls(prefs: prefs)
         case "pages.dusk": Switch(on: $prefs.darkensPages)
         case "inspector.chrome": Switch(on: $prefs.inspectorChrome)
         case "inspector.dark": Switch(on: $prefs.inspectorDark)
@@ -1747,16 +1751,12 @@ struct Pictures<Option: Hashable>: View {
                         picture
                             .frame(width: 76, height: 50)
                             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(Palette.hairline, lineWidth: 1)
-                            )
-                            .padding(3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                    .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2)
-                            )
-                        Text(title)
+                            .padding(4)
+                            .background(on ? Palette.wash : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        HStack(spacing: 4) {
+                            if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .medium)) }
+                            Text(title)
+                        }
                             .font(.system(size: 11.5, weight: on ? .medium : .regular))
                             .foregroundStyle(on ? Palette.ink : Palette.muted)
                     }
@@ -1942,6 +1942,7 @@ struct Segmented<Option: Hashable>: View {
             ForEach(options, id: \.0) { option, title in
                 let chosen = option == selection
                 Button {
+                    if !chosen { InteractionAudio.shared.controls(.click) }
                     withAnimation(Motion.settle) { selection = option }
                 } label: {
                     Text(title)
@@ -2002,6 +2003,7 @@ private extension EnvironmentValues {
 
 struct Switch: View {
     @Binding var on: Bool
+    var title: String? = nil
     @Environment(\.settingControlLabel) private var label
 
     var body: some View {
@@ -2021,7 +2023,7 @@ struct Switch: View {
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {
-            Toggle(label, isOn: $on)
+            Toggle(title ?? label, isOn: $on)
                 .toggleStyle(.switch)
         }
         .animation(Motion.settle, value: on)
@@ -2058,8 +2060,7 @@ struct Steps: View {
         }
         .padding(.horizontal, 2)
         .frame(height: 24)
-        .background(Palette.ground, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        .background(Palette.control, in: Capsule())
     }
 
     private struct Step: View {
