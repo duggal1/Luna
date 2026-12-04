@@ -2311,7 +2311,7 @@ struct ContentView: View {
         case "c" where shifted:
             browser.copyAddress()
         case "d" where !shifted:
-            browser.duplicate()
+            browser.bookmarkCurrent()
         // Dark pages, the site you're on (see Dusk.swift). Off, the key is
         // the page's.
         case "d" where shifted:
@@ -2366,10 +2366,11 @@ struct ContentView: View {
         case "s" where shifted:
             browser.toggleSidebar()
         case "s" where !shifted:
-            // The column or the strip, folded away (see Fold.swift).
-            browser.toggleFold()
+            browser.savePage()
+        case "b" where !shifted:
+            browser.toggleFold(forceVisibility: true)
         case "b" where shifted:
-            browser.bookmarkCurrent()
+            withAnimation(Motion.glide) { browser.prefs.bookmarksBar.toggle() }
         case "," where !shifted:
             browser.tuning = true
         case "h" where shifted:
@@ -2418,7 +2419,7 @@ struct ContentView: View {
         case "r" where !shifted:
             browser.reload()
         case "r" where shifted:
-            browser.toggleReader()
+            browser.reload(fromOrigin: true)
         case "[":
             shifted ? browser.step(-1) : browser.back()
         case "]":

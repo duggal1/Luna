@@ -2708,8 +2708,8 @@ struct Quiet: View {
         Button(action: act) {
             HStack(spacing: 8) {
                 if centred { Spacer(minLength: 0) }
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .medium))
+                LunaPixelIcon(name: icon)
+                    .frame(width: 12, height: 12)
                     .frame(width: 15)
                 if !title.isEmpty {
                     Text(title)
@@ -3044,7 +3044,7 @@ private struct FoldDoor: View {
 
     var body: some View {
         Door(icon: right ? "sidebar.right" : "sidebar.left",
-             help: browser.folded ? "Keep the Sidebar Out   ⌘S" : "Hide Sidebar   ⌘S") {
+             help: browser.folded ? "Keep the Sidebar Out   ⌘B" : "Hide Sidebar   ⌘B") {
             browser.toggleFold()
         }
         .accessibilityLabel(browser.folded ? "Show Sidebar" : "Hide Sidebar")

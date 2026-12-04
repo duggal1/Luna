@@ -1684,7 +1684,7 @@ struct SettingRow<Control: View>: View {
                             .accessibilityLabel("More about \(title)")
                         }
                     }
-                    if !detail.isEmpty && (open || more == nil && detail.count <= 85) {
+                    if !detail.isEmpty && (more == nil || open || detail.count <= 85) {
                         Text(detail)
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)

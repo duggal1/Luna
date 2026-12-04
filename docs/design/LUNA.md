@@ -9,4 +9,4 @@ Technical compatibility: existing module, bundle identifier, entitlements, URLs,
 Review light/dark/system, keyboard, reduced motion, onboarding, settings, address field, consent, narrow tabs, existing sessions, packaging and icon rendering. Unrendered work is not visually verified.
 
 ## App icon
-Pure black (#000000) plate and the supplied saturated blue (#0004FF) pixel L. The mark takes 70% of the plate width, about 86% of its height. No exterior shadow, gradients or glow. Export directly at each target resolution; the Icon Composer asset uses the same geometry and colors. See `luna-app-icon.svg`.
+Pure black (#000000) plate and the supplied saturated blue (#0004FF) pixel L. The mark takes 59% of the plate width, about 72% of its height. No exterior shadow, gradients or glow. Export directly at each target resolution; the Icon Composer asset uses the same geometry and colors. See `luna-app-icon.svg`.
