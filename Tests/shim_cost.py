@@ -115,7 +115,7 @@ def probe_copy():
                     str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
     subprocess.run(["codesign", "-f", "-s", "-", "--entitlements",
-                    str(Path(sv.ROOT, "Search.entitlements")), "--deep", str(app)],
+                    str(Path(sv.ROOT, "Luna.entitlements")), "--deep", str(app)],
                    check=True, capture_output=True)
     return str(app)
 
