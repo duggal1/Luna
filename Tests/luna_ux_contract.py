@@ -26,7 +26,7 @@ class UXContract(unittest.TestCase):
         src = ROOT / "Sources" / "Luna"
         design = (src / "Design.swift").read_text()
         self.assertIn("case .badge:", design)
-        self.assertIn("topRadius = 4; bottomRadius = 4", design)
+        self.assertRegex(design, r"case \.badge:\s+return \([^\n]+, 4, 4, -2\)")
         for name, start in (
             ("UnreadBadge.swift", "struct UnreadBadge: View"),
             ("Profiles.swift", "struct ProfileBadge: View"),
