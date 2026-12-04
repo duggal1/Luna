@@ -171,7 +171,7 @@ struct SettingsPanel: View {
     private var tabbed: some View {
         HStack(spacing: 0) {
             pages
-            Rectangle().fill(Palette.hairline).frame(width: 1)
+            Color.clear.frame(width: 12)
             content
                 .padding(.top, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -197,13 +197,8 @@ struct SettingsPanel: View {
             content
         }
         .frame(width: SettingsPanel.width, height: SettingsPanel.height)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.16), radius: 34, y: 12)
+        .lunaSurface(RoundedRectangle(cornerRadius: 28, style: .continuous), Palette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .onChange(of: page) { _, page in Store.settings.set(page.rawValue, forKey: "settings.page") }
     }
 
@@ -352,8 +347,8 @@ struct SettingsPanel: View {
             }
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(Palette.hover, in: Capsule())
-            .overlay { Capsule().strokeBorder(focus.wrappedValue ? Palette.ink : .clear, lineWidth: 1.5).allowsHitTesting(false) }
+            .lunaSurface(Capsule(), Palette.control, depth: .recessed)
+            .overlay { if focus.wrappedValue { Capsule().strokeBorder(Palette.ink.opacity(0.28), lineWidth: 2).allowsHitTesting(false) } }
         }
     }
 
@@ -392,7 +387,7 @@ struct SettingsPanel: View {
                             .background(Palette.ground, in: Capsule())
                     }
                 }
-                .foregroundStyle(on ? Palette.ground : (hovering ? Palette.ink : Palette.muted))
+                .foregroundStyle(on ? Palette.actionInk : (hovering ? Palette.ink : Palette.muted))
                 .opacity(count == 0 ? 0.4 : 1)
                 .padding(.horizontal, 10)
                 .frame(height: 30)
@@ -497,7 +492,7 @@ struct SettingsPanel: View {
         if let release = news ?? WhatsNew.latest {
             let items = WhatsNew.items(release)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Search \(release.version)")
+                Text("Luna \(release.version)")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text((release.changes == nil ? "" : WhatsNew.summary(release) + ". ")
@@ -748,7 +743,7 @@ struct SettingsPanel: View {
     private func detail(of item: SettingsItem) -> String {
         switch item.id {
         case "general.default":
-            return isDefault ? "Search is the default browser on this Mac" : item.detail
+            return isDefault ? "Luna is the default browser on this Mac" : item.detail
         case "mail.default":
             if mailDefault { return "Email links from other apps open here" }
             return mailHandler.map { "Email links from other apps go to \($0) now" } ?? item.detail
@@ -910,7 +905,7 @@ struct SettingsPanel: View {
         case "icloud.erase":
             Pill("Delete…") {
                 let alert = NSAlert()
-                alert.messageText = "Delete Search's data from iCloud?"
+                alert.messageText = "Delete Luna's data from iCloud?"
                 alert.informativeText = "Open tabs, pins, spaces, bookmarks and settings leave iCloud for every device. What is on each device stays. Sync with iCloud turns off here and on your other devices."
                 alert.addButton(withTitle: "Delete")
                 alert.addButton(withTitle: "Cancel")
@@ -1263,7 +1258,7 @@ struct SettingsPanel: View {
         case "shield":
             if let trouble = shield.trouble {
                 Rule()
-                Line(trouble, "Nothing is being blocked until this clears. Try again, or restart Search") {
+                Line(trouble, "Nothing is being blocked until this clears. Try again, or restart Luna") {
                     Pill("Try again") { shield.compile() }
                 }
                 .under()
@@ -1512,11 +1507,11 @@ struct SettingsPanel: View {
     private var aboutHeader: some View {
         HStack(spacing: 14) {
             Logomark()
-                .fill(Palette.ink, style: FillStyle(eoFill: true))
+                .fill(Palette.agentActivity, style: FillStyle(eoFill: true))
                 .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
                 .frame(height: 34)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Search")
+                Text("Luna")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text("by Office Commun · version \(Updater.version)")
@@ -1531,9 +1526,9 @@ struct SettingsPanel: View {
     private var versionTitle: String {
         switch updater.stage {
         case .none: return "Updates"
-        case .fetching(let next): return "Search \(next.version) is downloading…"
-        case .ready(let next): return "Search \(next.version) is ready"
-        case .offered(let next), .waiting(let next): return "Search \(next.version) is out"
+        case .fetching(let next): return "Luna \(next.version) is downloading…"
+        case .ready(let next): return "Luna \(next.version) is ready"
+        case .offered(let next), .waiting(let next): return "Luna \(next.version) is out"
         }
     }
 
@@ -1545,7 +1540,7 @@ struct SettingsPanel: View {
         case .fetching(let next):
             return next.notes ?? "Quietly, in the background. Nothing you have set is touched"
         case .ready(let next):
-            return next.notes ?? "It's there the next time you open Search"
+            return next.notes ?? "It's there the next time you open Luna"
         case .offered(let next):
             return next.notes ?? "Open the disk image, the same as the first time"
         case .waiting(let next):
@@ -1728,7 +1723,7 @@ struct Always: View {
             .foregroundStyle(Palette.muted)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Palette.wash, in: Capsule())
+            .lunaSurface(Capsule(), Palette.control, depth: .recessed)
     }
 }
 
@@ -1946,7 +1941,7 @@ struct Segmented<Option: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.system(size: 12, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Palette.ground : Palette.muted)
+                        .foregroundStyle(chosen ? Palette.actionInk : Palette.muted)
                         .lineLimit(1)
                         .fixedSize(horizontal: !wide, vertical: false)
                         .frame(maxWidth: wide ? .infinity : nil)
@@ -1955,7 +1950,7 @@ struct Segmented<Option: Hashable>: View {
                         .background {
                             if chosen {
                                 Capsule()
-                                    .fill(Palette.ink)
+                                    .fill(Palette.action.shadow(.inner(color: .white.opacity(0.07), radius: 6, y: 2)))
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
@@ -1967,7 +1962,7 @@ struct Segmented<Option: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Palette.wash, in: Capsule())
+        .lunaSurface(Capsule(), Palette.control, depth: .recessed)
         .animation(Motion.settle, value: selection)
     }
 }
@@ -2009,12 +2004,11 @@ struct Switch: View {
             withAnimation(Motion.settle) { on.toggle() }
         } label: {
             Capsule()
-                .fill(on ? Palette.ink : Palette.faint)
+                .fill((on ? Palette.action : Palette.control).shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
                 .frame(width: 36, height: 22)
                 .overlay(alignment: on ? .trailing : .leading) {
                     Circle()
-                        .fill(on ? Palette.ground : Color.white)
-                        .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
+                        .fill(Color.white.shadow(.inner(color: .black.opacity(0.10), radius: 4, y: -2)))
                         .padding(3)
                 }
                 .contentShape(Capsule())
@@ -2058,8 +2052,7 @@ struct Steps: View {
         }
         .padding(.horizontal, 2)
         .frame(height: 24)
-        .background(Palette.ground, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        .lunaSurface(Capsule(), Palette.control, depth: .recessed)
     }
 
     private struct Step: View {
@@ -2106,10 +2099,10 @@ struct Pill: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 11.5))
-                .foregroundStyle(filled ? Palette.ground : tint)
+                .foregroundStyle(filled ? Palette.actionInk : tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(filled ? Palette.ink : (hovering ? Palette.wash : Palette.hover), in: Capsule())
+                .lunaSurface(Capsule(), filled ? Palette.action : (hovering ? Palette.wash : Palette.control), depth: filled ? .action : .recessed)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -2219,7 +2212,7 @@ private struct PermissionSiteRow: View {
 
 /// The coding agents you said to always allow (AgentTrust), each with who
 /// signed the program that starts it and when it was last let in, and
-/// Forget. Under "Let coding agents use Search".
+/// Forget. Under "Let coding agents use Luna".
 private struct RememberedAgents: View {
     @ObservedObject private var trust = AgentTrust.shared
 

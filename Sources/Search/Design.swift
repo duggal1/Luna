@@ -25,6 +25,9 @@ enum Palette {
     /// Borderless material for the few controls that need a separate surface.
     static let control = Color(nsColor: NS.control)
     static let raised = Color(nsColor: NS.raised)
+    static let card = Color(nsColor: NS.card)
+    static let action = Color(nsColor: NS.action)
+    static let actionInk = Color.white
     /// Blue marks actual coding-agent activity, independent of the Mac's chosen accent.
     static let agentActivity = Color(nsColor: NS.agentActivity)
     /// Connection security: a connection nobody can read on the
@@ -36,16 +39,18 @@ enum Palette {
     /// ink, a window's background — which want an NSColor and keep it.
     enum NS {
         // Exact neutral sRGB surfaces; no colored tint in the browser chrome.
-        static let ground = pair(1, 10.0 / 255)
+        static let ground = tint(light: (245.0 / 255, 248.0 / 255, 247.0 / 255), dark: (10.0 / 255, 10.0 / 255, 10.0 / 255))
         static let ink = pair(0, 245.0 / 255)
         static let muted = pair(82.0 / 255, 163.0 / 255)
         static let faint = pair(211.0 / 255, 82.0 / 255)
         static let hairline = pair(230.0 / 255, 38.0 / 255)
-        static let wash = pair(236.0 / 255, 31.0 / 255)
-        static let hover = pair(245.0 / 255, 20.0 / 255)
+        static let wash = pair(233.0 / 255, 5.0 / 255)
+        static let hover = pair(241.0 / 255, 20.0 / 255)
         static let frame = pair(250.0 / 255, 0)
-        static let control = pair(245.0 / 255, 17.0 / 255)
+        static let control = pair(241.0 / 255, 10.0 / 255)
         static let raised = pair(1, 23.0 / 255)
+        static let card = pair(1, 16.0 / 255)
+        static let action = pair(26.0 / 255, 0)
         static let agentActivity = tint(light: (37.0 / 255, 99.0 / 255, 235.0 / 255),
                                         dark: (96.0 / 255, 165.0 / 255, 250.0 / 255))
         /// The resting traffic lights, drawn by hand when the app is behind.
@@ -524,11 +529,11 @@ enum Motion {
     }
 
     static var glide: Animation? {
-        reduced ? nil : light ? .easeOut(duration: 0.16) : .spring(response: 0.34, dampingFraction: 0.82)
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: light ? 0.16 : 0.34)
     }
 
     static var settle: Animation? {
-        reduced ? nil : light ? .easeOut(duration: 0.16) : .spring(response: 0.30, dampingFraction: 0.86)
+        reduced ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: light ? 0.16 : 0.30)
     }
 
     static var quick: Animation? {
@@ -603,11 +608,11 @@ enum Motion {
 /// requirement, not the logo's.
 struct Logomark: Shape {
     /// The source's own canvas: Subtract.svg, 608 × 276, nothing outside it.
-    static let canvas = CGSize(width: 608, height: 276)
+    static let canvas = CGSize(width: 36, height: 44)
 
     /// A pill with an S cut out of it. The same path as Icon/icon.swift and
     /// the website's mark.
-    private static let data = "M469.443 0C545.471 0.00013198 607.103 61.6325 607.104 137.66C607.104 213.688 545.471 275.321 469.443 275.321H137.66C61.6323 275.321 0 213.688 0 137.66C0.00016085 61.6325 61.6325 0.000140192 137.66 0H469.443ZM138.104 51.5977C127.234 51.5977 117.512 53.5115 108.938 57.3389C100.518 61.0132 93.8581 66.2188 88.959 72.9551C84.2132 79.5381 81.8398 87.3464 81.8398 96.3789C81.8399 105.258 83.6773 112.607 87.3516 118.425C91.0258 124.089 95.9251 128.682 102.049 132.203C108.173 135.571 114.833 138.327 122.028 140.471L151.652 149.197C158.389 151.188 163.9 154.249 168.187 158.383C172.473 162.516 174.617 168.028 174.617 174.917C174.617 182.572 171.402 188.849 164.972 193.748C158.695 198.494 150.122 200.867 139.252 200.867C132.21 200.867 125.702 199.413 119.731 196.504C113.914 193.442 109.091 189.308 105.264 184.103C101.436 178.744 99.2169 172.697 98.6045 165.961H97.6855L75.4102 171.013C76.3287 180.658 79.697 189.308 85.5146 196.963C91.3322 204.618 98.9103 210.665 108.249 215.104C117.741 219.544 128.076 221.765 139.252 221.765C151.193 221.765 161.68 219.774 170.713 215.794C179.746 211.813 186.711 206.225 191.61 199.029C196.662 191.834 199.188 183.414 199.188 173.769C199.188 164.124 197.352 156.239 193.678 150.115C190.003 143.838 185.104 138.863 178.98 135.188C172.857 131.514 166.044 128.605 158.542 126.462L128.229 117.735C121.799 115.898 116.516 113.219 112.383 109.698C108.402 106.177 106.412 101.354 106.412 95.2305C106.412 88.188 109.168 82.6758 114.68 78.6953C120.344 74.5619 128.152 72.4951 138.104 72.4951C147.901 72.4952 155.939 74.9448 162.216 79.8438C168.493 84.7428 172.397 91.1729 173.928 99.1338H174.847L196.663 93.8525C195.745 85.5853 192.605 78.3131 187.247 72.0361C181.889 65.6061 174.923 60.6306 166.35 57.1094C157.929 53.4351 148.514 51.5977 138.104 51.5977Z"
+    private static let data = "M0 0H1V1H0ZM2 2H3V3H2ZM6 2H7V3H6ZM0 4H1V5H0ZM2 4H3V5H2ZM4 4H5V5H4ZM6 4H7V5H6ZM0 6H1V7H0ZM2 6H3V7H2ZM4 6H5V7H4ZM6 6H7V7H6ZM0 8H1V9H0ZM2 8H3V9H2ZM4 8H5V9H4ZM6 8H7V9H6ZM1 9H2V10H1ZM3 9H4V10H3ZM5 9H6V10H5ZM0 10H1V11H0ZM2 10H3V11H2ZM4 10H5V11H4ZM6 10H7V11H6ZM1 11H2V12H1ZM3 11H4V12H3ZM5 11H6V12H5ZM7 11H8V12H7ZM0 12H1V13H0ZM2 12H3V13H2ZM4 12H5V13H4ZM6 12H7V13H6ZM1 13H2V14H1ZM3 13H4V14H3ZM5 13H6V14H5ZM7 13H8V14H7ZM0 14H1V15H0ZM2 14H3V15H2ZM4 14H5V15H4ZM6 14H8V15H6ZM1 15H2V16H1ZM3 15H4V16H3ZM5 15H6V16H5ZM7 15H8V16H7ZM0 16H8V17H0ZM1 17H2V18H1ZM3 17H4V18H3ZM5 17H6V18H5ZM7 17H8V18H7ZM0 18H8V19H0ZM1 19H2V20H1ZM3 19H4V20H3ZM5 19H6V20H5ZM7 19H8V20H7ZM0 20H8V21H0ZM0 21H2V22H0ZM3 21H6V22H3ZM7 21H8V22H7ZM0 22H8V23H0ZM1 23H8V24H1ZM0 24H8V25H0ZM0 25H8V26H0ZM0 26H8V27H0ZM0 27H8V28H0ZM0 28H8V29H0ZM0 29H8V30H0ZM0 30H8V31H0ZM0 31H8V32H0ZM0 32H8V33H0ZM0 33H8V34H0ZM0 34H8V35H0ZM0 35H8V36H0ZM0 36H23V37H0ZM24 36H25V37H24ZM26 36H27V37H26ZM28 36H29V37H28ZM30 36H31V37H30ZM32 36H33V37H32ZM0 37H18V38H0ZM19 37H20V38H19ZM21 37H22V38H21ZM23 37H24V38H23ZM25 37H26V38H25ZM29 37H30V38H29ZM0 38H21V39H0ZM22 38H23V39H22ZM24 38H25V39H24ZM26 38H27V39H26ZM28 38H29V39H28ZM30 38H31V39H30ZM0 39H16V40H0ZM17 39H18V40H17ZM19 39H20V40H19ZM21 39H22V40H21ZM23 39H24V40H23ZM27 39H28V40H27ZM0 40H23V41H0ZM24 40H25V41H24ZM26 40H27V41H26ZM28 40H29V41H28ZM30 40H31V41H30ZM32 40H33V41H32ZM0 41H18V42H0ZM19 41H20V42H19ZM21 41H22V42H21ZM23 41H24V42H23ZM25 41H26V42H25ZM27 41H28V42H27ZM29 41H30V42H29ZM0 42H21V43H0ZM22 42H23V43H22ZM24 42H25V43H24ZM26 42H27V43H26ZM28 42H29V43H28ZM30 42H31V43H30ZM0 43H16V44H0ZM17 43H18V44H17ZM19 43H20V44H19ZM21 43H22V44H21ZM23 43H24V44H23ZM25 43H26V44H25ZM27 43H28V44H27Z"
 
     func path(in rect: CGRect) -> Path {
         // Fit the canvas into whatever frame this is given, centred, at the
@@ -757,29 +762,14 @@ struct CardEdge: ViewModifier {
     // nothing, and the edge and shadow are clear.
     func body(content: Content) -> some View {
         let shape = CardShape(on: on, insets: insets, corner: corner, scale: scale)
-        let crisp = scale > 0
         content
             .clipShape(shape)
-            .background {
-                if crisp {
-                    shape.fill(on ? Palette.ground : .clear)
-                } else {
-                    shape
-                        .fill(on ? Palette.ground : .clear)
-                        .shadow(color: .black.opacity(on ? CardEdge.shadow : 0), radius: 6, y: 1)
-                }
-            }
-            .overlay {
-                shape
-                    .strokeBorder(Color.primary.opacity(on && corner > 0 ? CardEdge.edge : 0),
-                                  lineWidth: crisp ? 1 / scale : 1)
-                    .allowsHitTesting(false)
-            }
+            .background { shape.fill(on ? Palette.card : .clear) }
     }
 
     /// How dark the shadow and the edge are, for the stage's own cards too.
-    static let shadow: Double = 0.07
-    static let edge: Double = 0.08
+    static let shadow: Double = 0
+    static let edge: Double = 0
 }
 
 /// The card's outline: round at its corners, or, off, a rectangle reaching
@@ -909,5 +899,27 @@ struct CardClip: ViewModifier, Animatable {
                 needsLayout = true
             }
         }
+    }
+}
+
+// Diffuse internal lighting; no exterior elevation.
+enum LunaSurfaceDepth { case raised, recessed, action }
+private struct LunaSurface<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let shape: S
+    let color: Color
+    let depth: LunaSurfaceDepth
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        let top: Color = depth == .recessed ? .black.opacity(dark ? 0.72 : 0.07) : .white.opacity(dark ? 0.025 : (depth == .action ? 0.18 : 0.90))
+        let bottom: Color = depth == .recessed ? .white.opacity(dark ? 0.025 : 0.90) : .black.opacity(dark ? 0.54 : (depth == .action ? 0.55 : 0.05))
+        return content.background {
+            shape.fill(color.shadow(.inner(color: top, radius: 6, x: 0, y: 2)).shadow(.inner(color: bottom, radius: 8, x: 0, y: -3)))
+        }
+    }
+}
+extension View {
+    func lunaSurface<S: Shape>(_ shape: S, _ color: Color, depth: LunaSurfaceDepth = .raised) -> some View {
+        modifier(LunaSurface(shape: shape, color: color, depth: depth))
     }
 }

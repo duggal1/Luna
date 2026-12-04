@@ -49,7 +49,7 @@ struct Plate<Content: View, Foot: View>: View {
             content()
 
             if Foot.self != EmptyView.self {
-                Rectangle().fill(Palette.hairline).frame(height: 1)
+                Color.clear.frame(height: 2)
                     .padding(.top, 18)
                 foot()
                     .padding(.vertical, 14)
@@ -78,7 +78,7 @@ struct Plate<Content: View, Foot: View>: View {
                 .padding(.horizontal, 22)
 
             if Foot.self != EmptyView.self {
-                Rectangle().fill(Palette.hairline).frame(height: 1)
+                Color.clear.frame(height: 2)
                     .padding(.top, 18)
                 foot()
                     .padding(.horizontal, 22)
@@ -88,13 +88,8 @@ struct Plate<Content: View, Foot: View>: View {
             }
         }
         .frame(width: width, alignment: .leading)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.16), radius: 34, y: 12)
+        .lunaSurface(RoundedRectangle(cornerRadius: 28, style: .continuous), Palette.raised)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 
@@ -115,12 +110,8 @@ struct Card<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(Palette.ground)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Palette.hairline, lineWidth: 1)
-            )
+            .lunaSurface(RoundedRectangle(cornerRadius: 20, style: .continuous), Palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -130,7 +121,7 @@ struct Rule: View {
     var inset: CGFloat? = nil
     @Environment(\.ruleInset) private var standard
     var body: some View {
-        Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, inset ?? standard)
+        Color.clear.frame(height: 2).padding(.leading, inset ?? standard)
     }
 }
 
@@ -198,7 +189,7 @@ struct Caption: View {
 /// The field for narrowing a list. The wash, the glass, the caret.
 struct Hunt: View {
     @Binding var text: String
-    var prompt = "Search"
+    var prompt = "Find"
     var focus: FocusState<Bool>.Binding
 
     var body: some View {
@@ -227,7 +218,7 @@ struct Hunt: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .lunaSurface(Capsule(), Palette.control, depth: .recessed)
     }
 }
 
@@ -268,7 +259,7 @@ struct Quick: View {
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Palette.wash, in: Capsule())
+                .lunaSurface(Capsule(), Palette.control, depth: .recessed)
         }
         .buttonStyle(.plain)
     }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Search › About Search: the icon, the name and the version, as the
+// Search › About Luna: the icon, the name and the version, as the
 // standard panel shows them, with a What's New button under the version
 // line that brings back this version's card (idea 968). A window of our
 // own, because the standard panel takes no button.
@@ -53,7 +53,7 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 72, height: 72)
                 .padding(.bottom, 10)
-            Text(verbatim: "Search")
+            Text(verbatim: "Luna")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             Text(verbatim: AboutView.versionLine)
@@ -87,6 +87,6 @@ struct AboutView: View {
     }
 
     static var copyright: String {
-        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? "© Office Commun · Search"
+        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? "© Office Commun · Luna"
     }
 }
