@@ -722,11 +722,9 @@ struct DevToolsStage: ViewModifier {
                 VStack(spacing: 12) {
                     LunaMobileToolbar(browser: browser, device: device)
                     ScrollView([.vertical, .horizontal]) {
-                        content
-                            .frame(width: device.width, height: device.height)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .padding(12)
-                            .frame(minWidth: max(0, room.size.width - 8), alignment: .top)
+                        LunaIPhoneFrame(device: device) { content }
+                            .padding(24)
+                            .frame(minWidth: max(0, room.size.width - 16), alignment: .top)
                     }
                 }
                 .padding(8)
