@@ -45,7 +45,10 @@ class UXContract(unittest.TestCase):
         row = settings.split("struct SettingRow<Control: View>: View {", 1)[1].split("\n}", 1)[0]
         self.assertNotIn("Text(detail)", row)
         self.assertIn(".accessibilityHint(explanation)", row)
-        self.assertIn("on ? LunaAccent.blue", settings)
+        self.assertIn("on ? Palette.action : Palette.nested", settings)
+        self.assertNotIn(".toggleStyle(.checkbox)", settings)
+        self.assertIn("LunaTypographyControls()", settings)
+        self.assertIn("luna.font.weight", (src / "LunaTypography.swift").read_text())
         self.assertIn("LunaChoice(selection:", settings)
         self.assertIn("device.fit(in: available.size)", (src / "DevToolsPackages.swift").read_text())
         self.assertIn("browser.pin(tab)", (src / "Side.swift").read_text())

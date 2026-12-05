@@ -69,7 +69,7 @@ struct ThemesPage: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Palette.ground.shadow(.inner(color: .black.opacity(0.30), radius: 6, y: 2)))
                 .overlay(Text("Search or enter address")
-                    .font(.system(size: 11)).foregroundStyle(Palette.muted))
+                    .lunaFont(size: 11).foregroundStyle(Palette.muted))
                 .frame(width: 220, height: 30)
             tabs(side: side, right: right)
         }
@@ -148,12 +148,12 @@ struct ThemesPage: View {
                         if on {
                             LunaPixelIcon(name: "checkmark").foregroundStyle(Color.white)
                                 .frame(width: 10, height: 10).padding(7)
-                                .lunaSurface(Circle(), LunaAccent.blue, depth: .badge)
+                                .lunaSurface(Circle(), Palette.action, depth: .badge)
                                 .padding(8)
                         }
                     }
                 Text(title)
-                    .font(.system(size: 11.5, weight: on ? .medium : .regular))
+                    .lunaFont(size: 11.5)
                     .foregroundStyle(on ? Palette.ink : Palette.muted)
             }
             .contentShape(Rectangle())
@@ -276,7 +276,7 @@ private struct ThemeSlider: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(title)
-                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                .lunaFont(size: 12).foregroundStyle(Palette.muted)
                 .frame(width: 64, alignment: .leading)
             Slider(value: Binding(get: { held ?? value }, set: { held = $0 }), in: range) { editing in
                 if !editing, let done = held {
