@@ -52,7 +52,7 @@ final class AgentWorkspaceTests: XCTestCase {
         let other = try AgentProfiles.resolve(MemoryVault())
         XCTAssertNotEqual(id, other)
         let lease = try AgentProfileLease(id: id)
-        withExtendedLifetime(lease) {
+        try withExtendedLifetime(lease) {
             XCTAssertThrowsError(try AgentProfileLease(id: id))
             XCTAssertNoThrow(try AgentProfileLease(id: other))
         }

@@ -236,6 +236,15 @@ enum SettingsIndex {
               keys: ["sidebar", "sidebar.position", "sidebar.icons"],
               words: ["sidebar", "vertical tabs", "column", "left", "right", "top", "tab bar", "position",
                       "icons only", "compact", "collapsed", "narrow", "favicons"], kind: .wide),
+        .init(id: "sidebar.chrome", group: "window", icon: "rectangle.topthird.inset.filled",
+              title: "Navigation bar", detail: "Show on hover or keep above the page",
+              keys: ["sidebar.chrome"], words: ["hover", "toolbar", "address", "extensions"], parent: "tabs.layout"),
+        .init(id: "sidebar.chrome.frost", group: "window", icon: "drop",
+              title: "Frosted navigation bar", detail: "Blur content behind the navigation bar",
+              keys: ["sidebar.chrome.frost"], parent: "tabs.layout"),
+        .init(id: "sidebar.bookmarkGrid", group: "window", icon: "square.grid.3x3",
+              title: "Bookmark tiles", detail: "Root bookmarks in a compact grid below pins",
+              keys: ["sidebar.bookmarkGrid"], words: ["favorites", "pins", "grid"], parent: "tabs.layout"),
         .init(id: "sidebar.hides", group: "window", icon: "sidebar.squares.left",
               title: "Hide the column until the pointer reaches the edge", detail: "The page takes the whole window; ⌘S keeps the tabs out",
               keys: ["sidebar.hides"], words: ["auto hide", "sidebar"], parent: "tabs.layout"),
@@ -984,6 +993,8 @@ enum SettingsIndex {
         case "pages.dusk": return prefs.look != .light || prefs.darkensPages
         case "inspector.dark": return prefs.look != .dark
         case "sidebar.roomy", "sidebar.player", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons": return prefs.sidebar && !prefs.sideIcons
+        case "sidebar.chrome", "sidebar.bookmarkGrid": return prefs.sidebar
+        case "sidebar.chrome.frost": return prefs.customSidebarChrome
         case "sidebar.hides", "sidebar.slides", "layout.cards", "pins.list": return prefs.sidebar
         case "layout.cardsFullScreen": return prefs.sidebar && prefs.cards
         case "address.width": return prefs.addressLine && !prefs.sidebar

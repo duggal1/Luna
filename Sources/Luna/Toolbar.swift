@@ -26,6 +26,8 @@ struct Toolbar: View {
     /// The air at its ends: none over a card it stands beside, whose edges
     /// the row lines up with; inside a card or edge to edge, some.
     var air: CGFloat = 10
+    var customChrome = false
+    var keepOpen: Binding<Bool>? = nil
 
     /// The column's top row's height (Metrics.strip).
     static let height: CGFloat = Metrics.strip
@@ -42,6 +44,15 @@ struct Toolbar: View {
                 // Its suggestions hang over the page below.
                 .zIndex(1)
             ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor)
+                .simultaneousGesture(TapGesture().onEnded { if let keepOpen { keepOpen.wrappedValue = true } })
+            if customChrome {
+                Door(icon: "key", help: "Passwords") { browser.show(InternalPage(.settings, SettingsPanel.Page.passwords.rawValue)) }
+            }
+            if let keepOpen {
+                Door(icon: keepOpen.wrappedValue ? "pin.fill" : "pin", help: keepOpen.wrappedValue ? "Hide on pointer exit" : "Keep navigation visible") {
+                    keepOpen.wrappedValue.toggle()
+                }
+            }
         }
         .padding(.horizontal, air)
         .frame(height: ground == .card ? Toolbar.inCard : Toolbar.height)
@@ -54,13 +65,21 @@ struct Toolbar: View {
             ZStack(alignment: .bottom) {
                 // In the card, the card's own ground (CardEdge); on glass
                 // the window's shows through (Glass.swift).
-                if ground != .card, !browser.glassy { ground == .frame ? Palette.frame : Palette.ground }
+                if !customChrome && ground != .card, !browser.glassy { ground == .frame ? Palette.frame : Palette.ground }
                 // The space's wash carried on under it, as under the column.
-                if ground != .card, !browser.glassy { SpaceWash(look: browser.wash) }
+                if !customChrome && ground != .card, !browser.glassy { SpaceWash(look: browser.wash) }
                 // Under the row, not over it: the suggestions hang across
                 // this line and on down over the page. Beside or inside a
                 // card, the card's edge is the line.
-                if ground == .own { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                if !customChrome && ground == .own { Rectangle().fill(Palette.hairline).frame(height: 1) }
+                if customChrome {
+                    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    Color.clear
+                        .lunaSurface(shape, prefs.sidebarChromeFrost ? Palette.raised.opacity(0.56) : Palette.raised)
+                        .background {
+                            if prefs.sidebarChromeFrost { LunaFrost(strong: true, withinWindow: true).clipShape(shape) }
+                        }
+                }
             }
         }
         .environment(\.greys, ground == .frame ? .frame : .white)

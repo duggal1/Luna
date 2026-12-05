@@ -12,7 +12,7 @@ final class SideBookmarksTests: XCTestCase {
         super.setUp()
     }
 
-    private let keys = ["sidebar", "bookmarks.bar", "bookmarks.side", "bookmarks.iconsOnly"]
+    private let keys = ["sidebar", "bookmarks.bar", "bookmarks.side", "bookmarks.iconsOnly", "sidebar.bookmarkGrid", "sidebar.chrome", "sidebar.chrome.frost"]
     private var saved: [(String, Any?)] = []
 
     override func setUp() async throws {
@@ -75,10 +75,10 @@ final class SideBookmarksTests: XCTestCase {
         func mark(_ n: Int) -> Bookmark { Bookmark(title: "Site \(n)", url: "https://s\(n).example/", children: nil) }
         let folder = Bookmark(title: "Work", url: nil, children: [mark(99)])
         let roots = (0..<5).map(mark) + [folder] + [mark(5), mark(6)]
-        // 4 tiles of 28 with gaps of 2 across 120 points: (120 + 2) / 30.
+        // At most three stable tiles across, regardless of available width.
         let lines = SideBookmarks.lines(roots, tiles: true, room: 120, row: 28)
         XCTAssertEqual(lines.map { $0.map(\.title) }, [
-            ["Site 0", "Site 1", "Site 2", "Site 3"], ["Site 4"], ["Work"], ["Site 5", "Site 6"],
+            ["Site 0", "Site 1", "Site 2"], ["Site 3", "Site 4"], ["Work"], ["Site 5", "Site 6"],
         ])
         XCTAssertEqual(lines.flatMap { $0 }.map(\.id), roots.map(\.id), "every bookmark, in the bar's order")
         XCTAssertEqual(SideBookmarks.lines(roots, tiles: false, room: 120, row: 28).count, roots.count, "off: a row each")
@@ -97,4 +97,25 @@ final class SideBookmarksTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.applies(item, prefs), "the switch applies with the bookmarks in the sidebar")
         XCTAssertTrue(WhatsNew.toggles.contains { $0.title == "Icons only on the bookmarks bar" && $0.shown(prefs) })
     }
+
+    func testOptInNavigationAndBookmarkGrid() {
+        Store.settings.set(true, forKey: "sidebar")
+        let prefs = Preferences()
+        prefs.addressLine = false
+        XCTAssertEqual(prefs.sidebarChrome, .existing)
+        XCTAssertFalse(prefs.customSidebarChrome)
+        XCTAssertFalse(prefs.sidebarBookmarkGrid)
+        prefs.sidebarChrome = .hover
+        prefs.sidebarBookmarkGrid = true
+        XCTAssertTrue(prefs.toolbar)
+        XCTAssertTrue(SideBookmarks.tiles(prefs, compact: false))
+        XCTAssertEqual(Preferences().sidebarChrome, .hover)
+        XCTAssertTrue(Preferences().sidebarBookmarkGrid)
+        prefs.sidebarChrome = .fixed
+        XCTAssertTrue(prefs.toolbar)
+        prefs.sidebar = false
+        XCTAssertFalse(prefs.toolbar)
+        XCTAssertFalse(prefs.customSidebarChrome)
+    }
+
 }
