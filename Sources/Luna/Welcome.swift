@@ -1,15 +1,7 @@
 import SwiftUI
 
-/// The first time. Four short pages over the window, in the app's own
-/// language: what this is, what to bring over, how to hold it, and whether
-/// links from other apps should come here — and a fifth, until an email has
-/// been given once, offering the iPhone beta and news by email (OptIn.swift).
-/// Nothing is asked twice, and every page can be skipped.
-///
-/// The first page also holds Sync with iCloud and Handoff, on for a new
-/// install (SyncDefault.swift): there, before Skip or Continue, so nobody
-/// leaves without having seen them. They take effect when the welcome is
-/// left, however it is; nothing goes anywhere while it is up.
+/// First-run setup: sync, optional import, layout and default-browser choice.
+ /// The user can start browsing without completing optional setup.
 struct WelcomePanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
@@ -39,10 +31,7 @@ struct WelcomePanel: View {
 
     private var importsPasswords: Bool { (source ?? ImportSource.installed().first)?.importsPasswords ?? false }
 
-    /// Read once: the email page stays to the end once it is there, for
-    /// its thanks.
-    @State private var offersEmail = OptIn.offered()
-    /// For pictures: the page to open at, and the email page's state.
+    /// Existing screenshot harness parameters remain source compatible.
     var startPage = 0
     var optInStart: OptInForm.Phase = .idle
     var optInEmail = ""
@@ -62,18 +51,18 @@ struct WelcomePanel: View {
             VStack(spacing: 16) {
                 ScrollView {
                     ZStack {
-                    switch page {
-                    case 0: welcome
-                    case 1: bring
-                    default: hold
+                        switch page {
+                        case 0: welcome
+                        case 1: bring
+                        default: hold
+                        }
                     }
-                }
-                .frame(maxWidth: 560)
-                .id(page)
-                .transition(.asymmetric(
-                    insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity),
-                    removal: .offset(x: forward ? -40 : 40).combined(with: .opacity)
-                ))
+                    .frame(maxWidth: 560)
+                    .id(page)
+                    .transition(reducedMotion ? .identity : .asymmetric(
+                        insertion: .offset(x: forward ? 24 : -24).combined(with: .opacity),
+                        removal: .opacity
+                    ))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
                 }
@@ -286,15 +275,6 @@ struct WelcomePanel: View {
         }
     }
 
-    /// Light, and skippable like every page: Start browsing goes on
-    /// without it (OptIn.swift).
-    private var early: some View {
-        OptInWelcomePage(start: optInStart, startEmail: optInEmail) { url in
-            finish()
-            _ = browser.open(url, foreground: true)
-        }
-    }
-
     // MARK: - the bottom edge
 
     private var foot: some View {
@@ -395,18 +375,6 @@ struct WelcomePanel: View {
     }
 
     // MARK: - pieces
-
-    /// The mark alone, at whatever height the page wants — no plate behind
-    /// it, the same as everywhere else it's drawn.
-    private struct Plate: View {
-        let size: CGFloat
-        var body: some View {
-            Logomark()
-                .fill(Palette.agentActivity, style: FillStyle(eoFill: true))
-                .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
-                .frame(height: size)
-        }
-    }
 
     private struct Big: View {
         let title: String
@@ -554,21 +522,4 @@ struct WelcomePanel: View {
         }
     }
 
-    private struct Key: View {
-        let keys: String
-        let what: String
-        init(_ keys: String, _ what: String) { self.keys = keys; self.what = what }
-        var body: some View {
-            HStack(spacing: 10) {
-                Text(keys)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .frame(minWidth: 44)
-                Text(what).font(.system(size: 13)).foregroundStyle(Palette.muted)
-            }
-        }
-    }
 }

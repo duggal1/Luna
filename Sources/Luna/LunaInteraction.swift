@@ -209,55 +209,111 @@ struct LunaChoice<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
     @Environment(\.settingControlLabel) private var label
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.isEnabled) private var enabled
     @State private var expanded = false
     @State private var hovering = false
+    @State private var query = ""
+    @State private var highlighted: Int?
+    @FocusState private var searchFocused: Bool
+
+    private var title: String { options.first { $0.0 == selection }?.1 ?? "Select" }
+    private var filtered: [Int] {
+        options.indices.filter { query.isEmpty || options[$0].1.localizedCaseInsensitiveContains(query) }
+    }
+    private func choose(_ index: Int) {
+        guard enabled, options.indices.contains(index) else { return }
+        selection = options[index].0
+        expanded = false
+    }
+    private func move(_ delta: Int) {
+        let list = filtered
+        guard !list.isEmpty else { highlighted = nil; return }
+        let next = highlighted.flatMap { list.firstIndex(of: $0) }.map { $0 + delta } ?? (delta > 0 ? 0 : list.count - 1)
+        highlighted = list[min(max(0, next), list.count - 1)]
+    }
 
     var body: some View {
-        Button { expanded.toggle() } label: {
+        Button {
+            query = ""
+            highlighted = options.firstIndex { $0.0 == selection }
+            expanded.toggle()
+        } label: {
             HStack(spacing: 8) {
-                Text(options.first { $0.0 == selection }?.1 ?? "Select").lineLimit(1)
-                LunaPixelIcon(name: "chevron.down").frame(width: 9, height: 9)
+                Text(title).lineLimit(1)
+                LunaPixelIcon(name: expanded ? "chevron.up" : "chevron.down").frame(width: 9, height: 9)
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 12)
-            .frame(minHeight: 30)
-            .lunaSurface(Capsule(), hovering ? Palette.nestedHover : Palette.nested, depth: .recessed)
+            .frame(minHeight: 32)
+            .lunaSurface(Capsule(), hovering || expanded ? Palette.nestedHover : Palette.nested, depth: .recessed)
         }
         .buttonStyle(LunaPressStyle())
-        .onHover { hovering = $0 }
+        .onHover { hovering = enabled && $0 }
+        .disabled(options.isEmpty)
         .accessibilityLabel(label)
-        .accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
+        .accessibilityValue(title)
+        .onChange(of: enabled) { _, active in if !active { expanded = false } }
         .popover(isPresented: $expanded, arrowEdge: .bottom) {
-            ScrollView {
-                VStack(spacing: 3) {
-                    ForEach(options.indices, id: \.self) { index in
-                        let option = options[index]
-                        Button {
-                            selection = option.0
-                            expanded = false
-                        } label: {
-                            HStack {
-                                Text(option.1).lineLimit(1)
-                                Spacer()
-                                if selection == option.0 {
-                                    LunaPixelIcon(name: "checkmark").frame(width: 10, height: 10)
-                                        .foregroundStyle(LunaAccent.blue)
+            VStack(spacing: 8) {
+                if options.count > 8 {
+                    TextField("Find an option", text: $query)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 12)
+                        .frame(height: 32)
+                        .lunaSurface(Capsule(), Palette.nested, depth: .recessed)
+                        .focused($searchFocused)
+                        .onChange(of: query) { _, _ in highlighted = filtered.first }
+                }
+                if filtered.isEmpty {
+                    Text("No matching options").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(spacing: 2) {
+                                ForEach(filtered, id: \.self) { index in
+                                    let option = options[index]
+                                    Button { choose(index) } label: {
+                                        HStack(spacing: 8) {
+                                            Text(option.1).lineLimit(2)
+                                            Spacer(minLength: 8)
+                                            if selection == option.0 {
+                                                LunaPixelIcon(name: "checkmark").frame(width: 10, height: 10)
+                                            }
+                                        }
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(Palette.ink)
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 36)
+                                        .lunaSurface(Capsule(), highlighted == index ? Palette.nestedHover : Palette.nested, depth: .recessed)
+                                    }
+                                    .buttonStyle(LunaPressStyle())
+                                    .onHover { if $0 { highlighted = index } }
+                                    .accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                                    .id(index)
                                 }
                             }
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 10)
-                            .frame(height: 34)
-                            .lunaSurface(Capsule(), selection == option.0 ? Palette.nestedHover : Palette.control, depth: .recessed)
                         }
-                        .buttonStyle(LunaPressStyle())
-                        .accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                        .frame(height: min(264, CGFloat(filtered.count * 38)))
+                        .onChange(of: highlighted) { _, index in
+                            if let index { proxy.scrollTo(index, anchor: nil) }
+                        }
+                        .onAppear { if let highlighted { proxy.scrollTo(highlighted, anchor: .center) } }
                     }
-                }.padding(8)
+                }
             }
-            .frame(width: 216, height: min(280, CGFloat(options.count * 37 + 16)))
+            .padding(8)
+            .frame(width: 244)
+            .lunaSurface(RoundedRectangle(cornerRadius: 20), Palette.raised)
             .popoverGround()
+            .onAppear { if options.count > 8 { searchFocused = true } }
+            .onKeyPress(.downArrow) { move(1); return .handled }
+            .onKeyPress(.upArrow) { move(-1); return .handled }
+            .onKeyPress(.return) { if let highlighted { choose(highlighted); return .handled }; return .ignored }
+            .onExitCommand { expanded = false }
         }
     }
 }

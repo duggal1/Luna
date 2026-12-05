@@ -15,13 +15,16 @@
 | Theme tuning | native slider, Apple color panels | slider migrated; color panels remain |
 | Welcome | four or five pages, lengthy shortcuts, newsletter | three pages, optional default browser, no newsletter step |
 | Full DevTools slider | native slider, separately packaged | shared custom scrubber |
-| Import profile, proxy, translation, recall, AI, routes | native menus | next migration |
-| Extensions | native menus and picker | next migration |
+| Import profile, proxy, translation, recall, AI, routes | native menus | migrated to LunaChoice |
+| Extensions | native menus and picker | selection controls migrated; extension actions remain |
 | Context panel | native nested submenu | next migration |
 | Agent consent | native checkboxes with trusted-event gates | must retain security evidence; next migration |
 | Client certificates / space export | AppKit pop-up buttons | review security and export behavior |
 | DevTools other controls | native picker/menu candidates and hairlines | incomplete audit |
 | Browser tab / toolbar / address / sidebar / site cards | existing Luna components and legacy surfaces | full inventory and native visual review pending |
+
+## Dropdown contract
+The shared selector owns option rows, search for more than eight options, selection, neutral checkmark, Escape and keyboard movement. It still uses the platform popover host for dismissal and window placement. Verify that keyboard events reach the rows and that focus is restored on close.
 
 ## Verification gate
 1. Scan all compiled Swift frontend files, including package targets; distinguish visible native widgets from accessibility-only representations, system UI and webpage DOM. Record exact exceptions; do not blanket-suppress.

@@ -320,23 +320,15 @@ struct ImportPanel: View {
             }
             if let choices = profiles[source.id], choices.count > 1 {
                 Line("Profile") {
-                    Picker("", selection: Binding(
+                    LunaChoice(selection: Binding(
                         get: { chosen[source.id] ?? usual[source.id] ?? "" },
                         set: { value in
                             chosen[source.id] = value
                             brought = nil
                             count(source)
                         }
-                    )) {
-                        ForEach(choices) { profile in
-                            Text(profile.id == usual[source.id] ? "Most recent: \(profile.name)" : profile.name).tag(profile.id)
-                        }
-                        Divider()
-                        Text("All profiles").tag("")
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
+                    ), options: choices.map { ($0.id, $0.id == usual[source.id] ? "Most recent: \($0.name)" : $0.name) } + [("", "All profiles")])
+                    .accessibilityLabel("Profile")
                 }
                 Rule()
             }

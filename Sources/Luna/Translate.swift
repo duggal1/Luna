@@ -1130,18 +1130,10 @@ struct TranslateTargetPicker: View {
     @State private var languages: [String] = []
 
     var body: some View {
-        Picker("Translation language", selection: $prefs.translateTarget) {
-            Text("System Default").tag("")
-            if !prefs.translateTarget.isEmpty && !languages.contains(prefs.translateTarget) {
-                Text(PageTranslator.name(prefs.translateTarget)).tag(prefs.translateTarget)
-            }
-            ForEach(languages, id: \.self) { code in
-                Text(PageTranslator.name(code)).tag(code)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
+        LunaChoice(selection: $prefs.translateTarget, options: [("", "System Default")] +
+                   (prefs.translateTarget.isEmpty || languages.contains(prefs.translateTarget) ? [] : [(prefs.translateTarget, PageTranslator.name(prefs.translateTarget))]) +
+                   languages.map { ($0, PageTranslator.name($0)) })
+            .accessibilityLabel("Translation language")
         .task {
             if #available(macOS 15, *) {
                 let supported = await LanguageAvailability().supportedLanguages
