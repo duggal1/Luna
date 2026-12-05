@@ -2562,7 +2562,8 @@ private struct SideRow: View, Equatable {
 
     private var canPinFromRow: Bool { interactive && tab.pin == nil && tab.isWeb && !tab.shy && !tab.bench && !tab.agent }
     private var canInspectFromRow: Bool { interactive && tab.isWeb && !tab.bench && !tab.agent }
-    private var actionWidth: CGFloat { CGFloat((canPinFromRow ? 1 : 0) + (canInspectFromRow ? 1 : 0) + (closable ? 1 : 0)) * 26 + 4 }
+    private var canBookmarkFromRow: Bool { canInspectFromRow && !tab.shy && tab.address != nil }
+    private var actionWidth: CGFloat { CGFloat((canPinFromRow ? 1 : 0) + (canInspectFromRow ? 1 : 0) + (canBookmarkFromRow ? 1 : 0) + (closable ? 1 : 0)) * 26 + 4 }
 
     private var rowChrome: some View {
         rowContents.overlay(alignment: .trailing) {
@@ -2576,6 +2577,21 @@ private struct SideRow: View, Equatable {
                         .buttonStyle(LunaPressStyle())
                         .help("Pin website")
                         .accessibilityLabel("Pin website")
+                    }
+                    if canBookmarkFromRow, let url = tab.address {
+                        Button {
+                            guard !browser.bookmarks.contains(url) else { browser.announce("Already bookmarked"); return }
+                            if let mark = browser.bookmarks.add(url, title: tab.title) {
+                                if let folder = browser.bookmarks.lastFolder { browser.bookmarks.move(mark.id, into: folder) }
+                                browser.announce("Bookmarked")
+                            }
+                        } label: {
+                            LunaPixelIcon(name: "bookmark").frame(width: 11, height: 11)
+                                .frame(width: 24, height: prefs.sideRow)
+                        }
+                        .buttonStyle(LunaPressStyle())
+                        .help("Bookmark page")
+                        .accessibilityLabel("Bookmark page")
                     }
                     if canInspectFromRow {
                         Button {
@@ -2607,6 +2623,7 @@ private struct SideRow: View, Equatable {
                 .padding(.trailing, 4)
             }
         }
+        .animation(Motion.quick, value: hovering)
         .animation(Motion.quick, value: nav.loading)
         .animation(Motion.quick, value: speaker)
         .animation(Motion.quick, value: tab.blockedPopups.isEmpty)

@@ -1889,7 +1889,7 @@ struct TabMenu: View {
             // Right-clicked among tabs picked in the column: all of them, as
             // a drag onto a group takes them (see carried).
             let moving = browser.carried(with: tab)
-            Menu("Move to Group") {
+            LunaMenuBranch("Move to Group", custom: sidebar) {
                 // All of them at once, in their order: one step for ⌘Z.
                 Button("New Group") { browser.addTabGroup(containing: [tab] + moving.filter { $0 !== tab }) }
                 if !browser.tabGroups.isEmpty { Divider() }
@@ -1924,7 +1924,7 @@ struct TabMenu: View {
         }
         if browser.prefs.usesSpaces, picked.allSatisfy({ !$0.bench && !$0.everywhere
                && $0.address.flatMap({ Browser.extensionHost(of: $0) }) == nil }) {
-            Menu("Move to Space") {
+            LunaMenuBranch("Move to Space", custom: sidebar) {
                 ForEach(browser.spaces.filter { $0.id != browser.spaceID }) { space in
                     Button {
                         browser.move(picked, toSpace: space.id)
@@ -1950,7 +1950,7 @@ struct TabMenu: View {
         // Into a window already open, as Move to Window lists them.
         let others = Browsers.all.filter { $0 !== browser && $0.isOpen && !$0.isPopup && $0.profileID == browser.profileID }
         if !others.isEmpty, picked.allSatisfy({ $0.pin == nil && !$0.bench }) {
-            Menu("Move to Window") {
+            LunaMenuBranch("Move to Window", custom: sidebar) {
                 ForEach(Array(others.enumerated()), id: \.offset) { _, other in
                     Button(other.windowName) { for each in picked { browser.moveToWindow(each, other) } }
                 }
@@ -1987,7 +1987,7 @@ struct TabMenu: View {
             }
             let folders = browser.pinFolders
             if !folders.isEmpty {
-                Menu("Move to Folder") {
+                LunaMenuBranch("Move to Folder", custom: sidebar) {
                     ForEach(PinFolderMenu.entries(folders), id: \.folder.id) { entry in
                         Button(entry.title) { browser.movePins(picked, into: entry.folder.id) }
                             .disabled(picked.allSatisfy { $0.pinFolder == entry.folder.id })
@@ -2050,7 +2050,7 @@ struct TabMenu: View {
                 Button("New Live Folder…") { LiveFolders.ask(for: browser, in: tab.pinFolder) }
                 let folders = browser.pinFolders
                 if !folders.isEmpty {
-                    Menu("Move to Folder") {
+                    LunaMenuBranch("Move to Folder", custom: sidebar) {
                         ForEach(PinFolderMenu.entries(folders), id: \.folder.id) { entry in
                             Button(entry.title) { browser.movePin(tab, into: entry.folder.id) }
                                 .disabled(tab.pinFolder == entry.folder.id)
@@ -2091,7 +2091,7 @@ struct TabMenu: View {
         // A shared pin is in every space already: nowhere to move it.
         if browser.prefs.usesSpaces, !tab.bench, !tab.everywhere,
            tab.address.flatMap({ Browser.extensionHost(of: $0) }) == nil {
-            Menu("Move to Space") {
+            LunaMenuBranch("Move to Space", custom: sidebar) {
                 ForEach(browser.spaces.filter { $0.id != browser.spaceID }) { space in
                     Button {
                         browser.move(tab, toSpace: space.id)
@@ -2152,7 +2152,7 @@ struct TabMenu: View {
                 Button("Move to New Window") { browser.moveToWindow(tab, nil) }
                     .disabled(browser.tabs.count < 2)
             } else {
-                Menu("Move to Window") {
+                LunaMenuBranch("Move to Window", custom: sidebar) {
                     Button("New Window") { browser.moveToWindow(tab, nil) }
                         .disabled(browser.tabs.count < 2)
                     Divider()

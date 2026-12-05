@@ -204,3 +204,41 @@ struct LunaContextCatcher<Content: View>: NSViewRepresentable {
         override func rightMouseDown(with event: NSEvent) { open?() }
     }
 }
+
+
+/// Sidebar submenu with the same actions as its native counterpart.
+struct LunaMenuBranch<Content: View>: View {
+    let title: String
+    let custom: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var expanded = false
+    init(_ title: String, custom: Bool, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.custom = custom
+        self.content = content
+    }
+    var body: some View {
+        if custom {
+            VStack(alignment: .leading, spacing: 2) {
+                Button { withAnimation(Motion.quick) { expanded.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        Text(title).lineLimit(1)
+                        Spacer(minLength: 8)
+                        LunaPixelIcon(name: expanded ? "chevron.down" : "chevron.right").frame(width: 9, height: 9)
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 12)
+                    .frame(height: 34)
+                    .lunaSurface(Capsule(), expanded ? Palette.nested : Palette.control, depth: .recessed)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(LunaPressStyle())
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                if expanded { VStack(alignment: .leading, spacing: 2) { content() }.padding(.leading, 10) }
+            }
+        } else {
+            Menu(title, content: content)
+        }
+    }
+}
