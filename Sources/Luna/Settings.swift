@@ -895,6 +895,9 @@ struct SettingsPanel: View {
                         get: { prefs.tabsLayout },
                         set: { layout in withAnimation(Motion.glide) { prefs.tabsLayout = layout } }
                      ))
+        case "sidebar.chrome": LunaChoice(selection: $prefs.sidebarChrome, options: SidebarChrome.allCases.map { ($0, $0.title) })
+        case "sidebar.chrome.frost": Switch(on: $prefs.sidebarChromeFrost)
+        case "sidebar.bookmarkGrid": Switch(on: $prefs.sidebarBookmarkGrid)
         case "sidebar.hides": Switch(on: $prefs.sideHides)
         case "sidebar.slides": Switch(on: $prefs.slidesColumn)
         case "sidebar.foldIcons": Switch(on: $prefs.foldsToIcons)

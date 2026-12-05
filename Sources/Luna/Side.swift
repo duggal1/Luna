@@ -1003,7 +1003,7 @@ struct SideBar: View {
     }
 
     /// The bookmarks bar in the column (SideBookmarks), when it is there.
-    private var showsMarks: Bool { prefs.sideBookmarks && !browser.bookmarks.isEmpty }
+    private var showsMarks: Bool { (prefs.sideBookmarks || prefs.sidebarBookmarkGrid) && !browser.bookmarks.isEmpty }
     private var marksHeight: CGFloat {
         guard showsMarks else { return 0 }
         let lines = SideBookmarks.lines(browser.bookmarks.roots, tiles: SideBookmarks.tiles(prefs, compact: icons),

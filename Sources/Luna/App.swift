@@ -761,11 +761,20 @@ struct ContentView: View {
             }
             if toolbarShown {
                 Toolbar(browser: browser, prefs: browser.prefs, ground: rowGround,
-                        air: rowsInCard ? 8 : cards && !edgeToEdge ? 0 : 10)
+                        air: rowsInCard ? 8 : cards && !edgeToEdge ? 0 : 10,
+                        customChrome: browser.prefs.customSidebarChrome)
                     .padding(.leading, sideOnRight ? farGap : side)
                     .padding(.trailing, sideOnRight ? side : farGap)
                     .padding(.top, rowsInCard ? Metrics.cardGap : 0)
                     .transition(.opacity)
+            }
+
+            if browser.prefs.sidebar && browser.prefs.sidebarChrome == .hover && fullscreenTab == nil {
+                SidebarHoverToolbar(browser: browser, prefs: browser.prefs)
+                    .padding(.leading, sideOnRight ? farGap : side)
+                    .padding(.trailing, sideOnRight ? side : farGap)
+                    .padding(.top, cards && !edgeToEdge ? Metrics.cardGap : 0)
+                    .zIndex(3)
             }
 
             // The bookmarks bar, under the strip, the row above, or beside
@@ -970,7 +979,7 @@ struct ContentView: View {
     /// The top bar is up when the tab and fold allow it, there are bookmarks,
     /// and the page isn't filling the screen.
     private var barShown: Bool {
-        browser.bookmarksBarForTab && !browser.prefs.sideBookmarks && !browser.bookmarks.isEmpty
+        browser.bookmarksBarForTab && !browser.prefs.sideBookmarks && !(browser.prefs.sidebar && browser.prefs.sidebarBookmarkGrid) && !browser.bookmarks.isEmpty
             && fullscreenTab == nil
     }
 
@@ -978,6 +987,7 @@ struct ContentView: View {
     /// fills the screen.
     private var toolbarShown: Bool {
         browser.prefs.toolbar && fullscreenTab == nil
+            && browser.prefs.sidebarChrome != .hover
     }
 
     private var toolbarHeight: CGFloat {

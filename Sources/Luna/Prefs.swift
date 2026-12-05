@@ -380,6 +380,16 @@ final class Preferences: ObservableObject {
         }
     }
     /// Titles down a side instead of across the top.
+    @Published var sidebarChrome: SidebarChrome {
+        didSet { store.set(sidebarChrome.rawValue, forKey: "sidebar.chrome") }
+    }
+    @Published var sidebarChromeFrost: Bool {
+        didSet { store.set(sidebarChromeFrost, forKey: "sidebar.chrome.frost") }
+    }
+    @Published var sidebarBookmarkGrid: Bool {
+        didSet { store.set(sidebarBookmarkGrid, forKey: "sidebar.bookmarkGrid") }
+    }
+    var customSidebarChrome: Bool { sidebar && sidebarChrome != .existing }
     @Published var sidebar: Bool {
         didSet { store.set(sidebar, forKey: "sidebar") }
     }
@@ -512,7 +522,7 @@ final class Preferences: ObservableObject {
     }
     /// The row above the page is drawn: the address in sight, put there,
     /// with the tabs down a side. Across the top, the strip has all of it.
-    var toolbar: Bool { addressLine && sidebar && addressPlace == .page }
+    var toolbar: Bool { sidebar && (customSidebarChrome || (addressLine && addressPlace == .page)) }
     /// The ground the card and the column sit on as glass: what is behind
     /// the window shows through, blurred (see Glass.swift). Off unless
     /// turned on.
@@ -1616,6 +1626,9 @@ final class Preferences: ObservableObject {
         sidebar = store.object(forKey: "sidebar") as? Bool
             ?? store.string(forKey: "manner").map { $0 == "side" }
             ?? SidebarDefault.fresh(testing: Store.testing)
+        sidebarChrome = store.string(forKey: "sidebar.chrome").flatMap(SidebarChrome.init) ?? .existing
+        sidebarChromeFrost = store.object(forKey: "sidebar.chrome.frost") as? Bool ?? true
+        sidebarBookmarkGrid = store.bool(forKey: "sidebar.bookmarkGrid")
         sidePosition = store.string(forKey: "sidebar.position").flatMap(SidebarPosition.init) ?? .left
         sideHides = store.bool(forKey: "sidebar.hides")
         slidesColumn = store.bool(forKey: Motion.slidesKey)

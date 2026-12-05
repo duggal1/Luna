@@ -94,7 +94,24 @@ struct BookmarksBar: View {
                             MiddleClick(command: true) { browser.openAll(node) }
                         }
                     }
-                    .contextMenu { BookmarkActions(browser: browser, bookmarks: bookmarks, node: node) }
+                    .overlay {
+                LunaContextCatcher {
+                    if let url, !browser.websitePopup {
+                        Button("Pin bookmark") {
+                            if let existing = browser.squarePins.first(where: { $0.home == url }) {
+                                browser.select(existing)
+                            } else {
+                                let tab = browser.open(url, foreground: true)
+                                if tab.isWeb && !tab.shy && !tab.agent && !tab.bench { browser.pin(tab) }
+                            }
+                        }
+                        Divider()
+                    }
+                    BookmarkActions(browser: browser, bookmarks: bookmarks, node: node)
+                }
+            }
+            .lunaPointer()
+            .animation(Motion.quick, value: hovering)
                     .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) {
                         widths[node.id] = $0.width
                         Bench.barLaid(node.id, $0)
@@ -333,7 +350,7 @@ struct SideBookmarks: View {
     /// in `room`, in the bar's order. A line of tiles holds no folder.
     static func lines(_ roots: [Bookmark], tiles: Bool, room: CGFloat, row: CGFloat) -> [[Bookmark]] {
         guard tiles else { return roots.map { [$0] } }
-        let across = max(1, Int((room + gap) / (row + gap)))
+        let across = SidebarTileLayout.columns(room: room, height: row, gap: gap, compact: false)
         var lines: [[Bookmark]] = []
         var run: [Bookmark] = []
         for node in roots {
@@ -352,7 +369,7 @@ struct SideBookmarks: View {
     /// Show Icons Only, in the column: not with the column icons only,
     /// where every bookmark is a tile already.
     static func tiles(_ prefs: Preferences, compact: Bool) -> Bool {
-        prefs.bookmarksIconsOnly && !compact
+        (prefs.bookmarksIconsOnly || prefs.sidebarBookmarkGrid) && !compact
     }
 
     var body: some View {
@@ -364,7 +381,9 @@ struct SideBookmarks: View {
                     if tiles, let first = line.first, !first.isFolder {
                         HStack(spacing: SideBookmarks.gap) {
                             ForEach(line) { node in
-                                Row(browser: browser, prefs: prefs, bookmarks: bookmarks, node: node, compact: false, tile: true)
+                                Row(browser: browser, prefs: prefs, bookmarks: bookmarks, node: node, compact: false, tile: true,
+                                    tileWidth: SidebarTileLayout.cells(count: 1, room: room, height: prefs.sideRow,
+                                                                       gap: SideBookmarks.gap, compact: false).first?.width)
                             }
                         }
                     } else {
@@ -396,6 +415,7 @@ struct SideBookmarks: View {
         /// One of a line of tiles (Show Icons Only): its icon alone, its
         /// name on hover.
         var tile = false
+        var tileWidth: CGFloat? = nil
         @State private var hovering = false
 
         private var url: URL? { node.url.flatMap(URL.init(string:)) }
@@ -406,7 +426,7 @@ struct SideBookmarks: View {
                 if compact {
                     mark.frame(width: Metrics.iconTile, height: Metrics.iconTile)
                 } else if tile {
-                    mark.frame(width: prefs.sideRow, height: prefs.sideRow)
+                    mark.frame(width: tileWidth ?? prefs.sideRow, height: prefs.sideRow)
                 } else {
                     HStack(spacing: 8) {
                         mark.frame(width: 15)
@@ -429,7 +449,8 @@ struct SideBookmarks: View {
                 }
             }
             .foregroundStyle(prefs.highContrastText || hovering ? Palette.ink : Palette.ink.opacity(0.75))
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hovering ? greys.hover : .clear))
+            .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous),
+                         hovering ? greys.tileHover : tile ? greys.tile : .clear, depth: .recessed)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .onTapGesture {
                 if node.isFolder {
