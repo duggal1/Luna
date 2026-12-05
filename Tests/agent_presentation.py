@@ -1,6 +1,8 @@
 """Native offscreen proof, not a claim of true headless or parallel workers."""
 import base64
 import json
+import os
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import struct
@@ -16,11 +18,21 @@ sv.use("agent-presentation")
 
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = b"""<!doctype html><title>Presentation</title>
+        if self.path == "/personal":
+            body = b"""<!doctype html><title>Personal fixture</title>
+<button onclick="this.textContent='Personal changed'">Change personal</button>"""
+        elif self.path == "/cookie":
+            body = ("<!doctype html><title>Isolation</title><p>" +
+                    ("Personal cookie found" if "personal=fixture" in self.headers.get("Cookie", "") else "Personal cookie absent") +
+                    "</p>").encode()
+        else:
+            body = b"""<!doctype html><title>Presentation</title>
 <style>html,body{margin:0;min-height:100vh;background:#00ff00}button{position:absolute;top:150px;left:10px}</style>
 <button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
+        if self.path == "/personal":
+            self.send_header("Set-Cookie", "personal=fixture; Path=/; SameSite=Lax")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -61,6 +73,7 @@ def state(client, page):
     assert out["mode"] == "offscreen" and out["displayServerFree"] is False, out
     assert not out["intersectsScreen"] and not out["keyWindow"] and not out["mainWindow"], out
     assert out["maxAgentConnections"] == 1, out
+    assert out["workerPID"] > 0 and out["hostPID"] > 0 and out["workerPID"] != out["hostPID"], out
     return out
 
 
@@ -79,6 +92,17 @@ def main():
             if Path(sv.SUPPORT, "Agent", "agent.sock").exists():
                 break
             time.sleep(0.1)
+        base = f"http://127.0.0.1:{server.server_port}"
+        personal = sv.cmd({"do": "agents", "action": "personal-fixture", "url": base + "/personal"})
+        personal_id = personal["id"]
+        for _ in range(100):
+            if any(t.get("id") == personal_id and not t.get("loading") and t.get("title") == "Personal fixture" for t in sv.cmd({"do": "tabs"})["tabs"]):
+                break
+            time.sleep(0.1)
+        else:
+            raise AssertionError("Personal fixture did not load")
+        cookie = sv.cmd({"do": "eval", "id": personal_id, "js": "document.cookie"})
+        assert "personal=fixture" in cookie["value"], cookie
         client = Client()
         request = client.send("tools/call", {"name":"list_tabs","arguments":{}})
         for _ in range(100):
@@ -88,6 +112,13 @@ def main():
         sv.cmd({"do":"agents","action":"allow"})
         assert not client.answer(request).get("isError")
         tabs = human_tabs()
+        listed, error = client.tool("list_tabs")
+        assert not error and listed["tabs"] == [], listed
+        cookie_page, error = client.tool("open_tab", url=base + "/cookie")
+        assert not error, cookie_page
+        cookie_read, error = client.tool("read_page", page=cookie_page["page"])
+        assert not error and "Personal cookie absent" in json.dumps(cookie_read), cookie_read
+        client.tool("close_tab", page=cookie_page["page"])
         opened, error = client.tool("open_tab", url=f"http://127.0.0.1:{server.server_port}/")
         assert not error, opened
         page = opened["page"]
@@ -101,6 +132,10 @@ def main():
         after = state(client, page)
         assert before["appActive"] == after["appActive"], (before, after)
         assert human_tabs() == tabs
+        # No agent page in the human registry, including the bench-only rows.
+        assert not any(t.get('url', '') in (base + '/', base + '/cookie') for t in sv.cmd({'do': 'tabs'})['tabs'])
+        listed, error = client.tool('list_tabs')
+        assert not error and len(listed['tabs']) == 1 and listed['tabs'][0]['scope'] == 'background', listed
         with tempfile.TemporaryDirectory() as directory:
             first, second = Path(directory, "green.png"), Path(directory, "red.png")
             first.write_bytes(green)
@@ -113,9 +148,38 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
-        client.tool("close_tab", page=page)
+        # A guessed personal handle cannot create a lease.
+        denied, error = client.tool("read_page", page="h1")
+        assert error and denied["error"]["code"] == "stale_page", denied
+        sv.cmd({"do": "agents", "action": "draw"})
+        stale = sv.cmd({"do": "agents", "action": "click", "on": "control", "stale": True})
+        assert stale.get("mode") == "background", stale
+        granted = sv.cmd({"do": "agents", "action": "click", "on": "control"})
+        assert granted.get("mode") == "control", granted
+        shared, error = client.tool("list_tabs")
+        assert not error, shared
+        personal_rows = [row for row in shared["tabs"] if row.get("scope") == "control"]
+        assert len(personal_rows) == 1 and personal_rows[0]["canDrive"] is True, shared
+        handle = personal_rows[0]["page"]
+        assert handle.startswith("h"), handle
+        changed, error = client.tool("click", page=handle, element="Change personal")
+        assert not error, changed
+        observed = sv.cmd({"do": "eval", "id": personal_id, "js": "document.querySelector('button').textContent"})
+        assert observed["value"] == "Personal changed", observed
+        assert human_tabs() == tabs
+        # A dead child must not make the host silently execute agent commands.
+        os.kill(after["workerPID"], signal.SIGKILL)
+        for _ in range(100):
+            try:
+                os.kill(after["workerPID"], 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        failed, error = client.tool("open_tab", url=base + "/cookie")
+        assert error, failed
+        assert human_tabs() == tabs
         print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
-                          "normalTabsUnchanged":True, "keyWindow":False, "displayServerFree":False}))
+                          "normalTabsUnchanged":True, "separateWorkerPID":True, "explicitPersonalControl":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
     finally:
         if client:
             try:

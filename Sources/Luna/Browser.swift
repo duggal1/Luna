@@ -9255,7 +9255,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // A coding agent's tab stays on the web: no file to download, none of
         // Search's own pages, no file:// and no link handed to another app,
         // whoever asked — the agent, the page, or a link it clicked.
-        if tab(for: webView)?.agent == true,
+        if (tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView))),
            action.shouldPerformDownload || !(action.request.url.map(AgentRules.mayLoad) ?? true) {
             AgentControl.log.notice("a page in an agent's tab was kept from going somewhere")
             decisionHandler(.cancel)
@@ -9605,7 +9605,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         for action: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        guard let opener = popupTab(for: webView) else { return nil }
+        guard let opener = popupTab(for: webView), !AgentControl.shared.isControlling(opener) else { return nil }
         // Google Meet's own little window, which its page asked for just
         // now, on a click or Search's tab switch: a floating panel, not a
         // tab (see MeetPiP.swift).
@@ -9685,7 +9685,6 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             prepare(tab)
             tabs.append(tab)
             if let url = action.request.url { tab.setAddressOptimistically(url) }
-            AgentControl.shared.adopted(tab, from: opener)
             return tab.web
         }
         // A new window a pin's page asked for on a click — a target="_blank"
@@ -9908,7 +9907,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         navigationAction: WKNavigationAction,
         didBecome download: WKDownload
     ) {
-        if tab(for: webView)?.agent == true { return refuseAgentDownload(download) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return refuseAgentDownload(download) }
         keep(download, from: webView)
         dropEmpty(webView)
     }
@@ -9918,7 +9917,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         navigationResponse: WKNavigationResponse,
         didBecome download: WKDownload
     ) {
-        if tab(for: webView)?.agent == true { return refuseAgentDownload(download) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return refuseAgentDownload(download) }
         keep(download, from: webView)
         dropEmpty(webView)
     }
@@ -10121,7 +10120,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                          decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         // A coding agent's tab never sees or hears you, whatever a site was
         // allowed before: a grant you gave the site was given to you.
-        if tab(for: webView)?.agent == true { return decisionHandler(.deny) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return decisionHandler(.deny) }
         // An extension capturing, however it went about it: the pill says so.
         if #available(macOS 15.4, *) { ExtensionCapture.shared.watchCapture(webView, frame: frame) }
         let asker = frame.securityOrigin
@@ -10221,7 +10220,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
     func askedToShareScreen(_ webView: WKWebView, origin: WKSecurityOrigin, frame: WKFrameInfo,
                             systemAudio: Bool, decisionHandler: @escaping (Int) -> Void) {
-        if tab(for: webView)?.agent == true { return decisionHandler(0) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return decisionHandler(0) }
         let peek = peekTab.flatMap { $0.built === webView ? $0 : nil }
         guard decideDisplay == nil, decide == nil,
               let tab = (tabs + parkedTabs).first(where: { $0.built === webView }) ?? peek
@@ -10274,7 +10273,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         frame: WKFrameInfo,
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
-        if tab(for: webView)?.agent == true { return decisionHandler(.deny) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return decisionHandler(.deny) }
         let give: (WKPermissionDecision) -> Void = { decision in
             guard Store.testing else { return decisionHandler(decision) }
             Browser.locationAnswered = decision == .grant ? "granted" : "denied"
@@ -10309,7 +10308,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     /// tab, or Settings › Privacy's switch off, is refused without a card.
     @objc(_webView:requestNotificationPermissionForSecurityOrigin:decisionHandler:)
     func askedForNotifications(_ webView: WKWebView, origin: WKSecurityOrigin, decisionHandler: @escaping (Bool) -> Void) {
-        if tab(for: webView)?.agent == true { return decisionHandler(false) }
+        if tab(for: webView)?.agent == true || AgentControl.shared.isControlling(tab(for: webView)) { return decisionHandler(false) }
         let site = Browser.origin(origin.protocol, origin.host, origin.port)
         guard prefs.siteNotifications, let tab = tab(for: webView), !tab.shy, webView.configuration.websiteDataStore.isPersistent,
               !origin.host.isEmpty,
@@ -10410,6 +10409,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     /// blank page the flow ended on: nothing to look at, and nothing for
     /// reload to fetch, because there is no longer an address to fetch.
     func webViewDidClose(_ webView: WKWebView) {
+        guard !AgentControl.shared.isControlling(tab(for: webView)) else { return }
         guard let tab = tab(for: webView) else {
             // A small window's page, in no row: its window goes, as a pop-up
             // window's does, and closing it closes the page, so its opener
@@ -10470,6 +10470,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             return
         }
         tab.didCommit()
+        AgentControl.shared.personalDocumentChanged(tab)
         // A new document has a picker of its own, asleep: pointing ends with
         // the page it was in. Left on, the hint stayed up over a page that
         // took no picks, and the next ⇧⌘H put away what seemed not there.

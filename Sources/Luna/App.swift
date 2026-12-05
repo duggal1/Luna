@@ -6,6 +6,13 @@ import Combine
 // there is nothing else to learn and nothing else to press.
 
 @main
+struct LunaEntry {
+    @MainActor static func main() {
+        if Store.agentWorker { AgentWorkerMain.run() }
+        SearchApp.main()
+    }
+}
+
 struct SearchApp: App {
     /// The window in front's browser, for the menus (see Windows.swift).
     @StateObject private var front = Front.shared

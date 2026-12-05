@@ -102,10 +102,47 @@ private struct AgentStatusFace: View {
     }
 
     private var stop: some View {
-        CardButton(title: "Stop", act: { AgentControl.shared.stopSession() }) {
+        CardButton(title: session.personalAccess == nil ? "Stop" : "Take back", act: { AgentControl.shared.stopSession() }) {
             ClickSpot { AgentControl.shared.stopButton = $0 }
         }
-        .shortcutHelp("Disconnect it. Its tabs stay where they are.", "file.stopAgent")
+        .shortcutHelp("End the agent session and revoke access.", "file.stopAgent")
+    }
+
+    private var accessControls: some View {
+        Group {
+            if session.personalAccess == nil {
+                HStack(spacing: 4) {
+                    Button {
+                        AgentControl.shared.grantCurrentTab(control: false, event: NSApp.currentEvent)
+                    } label: {
+                        Image(systemName: "eye").frame(width: 12, height: 12)
+                            .frame(width: 26, height: 26)
+                            .lunaSurface(Capsule(), Palette.control, depth: .recessed)
+                            .background(ClickSpot { AgentControl.shared.observeButton = $0 })
+                    }
+                    .buttonStyle(LunaPressStyle())
+                    .help("Share the current tab, read only")
+                    .accessibilityLabel("Observe current tab")
+                    Button {
+                        AgentControl.shared.grantCurrentTab(control: true, event: NSApp.currentEvent)
+                    } label: {
+                        Image(systemName: "cursorarrow").frame(width: 12, height: 12)
+                            .frame(width: 26, height: 26)
+                            .lunaSurface(Capsule(), Palette.control, depth: .recessed)
+                            .background(ClickSpot { AgentControl.shared.takeoverButton = $0 })
+                    }
+                    .buttonStyle(LunaPressStyle())
+                    .help("Give this agent control of your current document for up to five minutes")
+                    .accessibilityLabel("Give control of current tab")
+                }
+            } else {
+                Text(session.personalAccess?.mode == .control ? "Controlling" : "Observing")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(LunaAccent.blue)
+                    .lineLimit(1)
+                    .accessibilityLabel("Personal tab shared")
+            }
+        }
     }
 
     /// Let in without asking: always said, said out loud for a few seconds.
@@ -129,19 +166,17 @@ private struct AgentStatusFace: View {
                 words
             }
             Spacer(minLength: 0)
+            accessControls
             stop
         }
         .padding(.leading, 10)
         .padding(.trailing, 6)
         .frame(height: AgentStatus.cardHeight(row: prefs.sideRow, auto: session.auto))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(hovering ? Palette.hover : Palette.control)
-        )
+        .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), hovering ? Palette.hover : Palette.control)
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .onHover { hovering = $0 }
-        .help(AgentWords.short(session) + ". Stop disconnects it; its tabs stay.")
+        .help(AgentWords.short(session) + ". Stop ends the isolated workspace and revokes access.")
         .animation(Motion.quick, value: hovering)
     }
 
@@ -170,16 +205,17 @@ private struct AgentStatusFace: View {
                 Text("·").font(.system(size: 11)).foregroundStyle(Palette.muted)
                 always
             }
+            accessControls
             stop.padding(.leading, 2)
         }
         .padding(.leading, 8)
         .padding(.trailing, 2)
         .padding(.vertical, 2)
-        .background(hovering ? Palette.hover : Palette.control, in: Capsule())
+        .lunaSurface(Capsule(), hovering ? Palette.hover : Palette.control, depth: .recessed)
         .contentShape(Capsule())
         .fixedSize()
         .onHover { hovering = $0 }
-        .help(AgentWords.short(session) + ". Stop disconnects it; its tabs stay.")
+        .help(AgentWords.short(session) + ". Stop ends the isolated workspace and revokes access.")
         .animation(Motion.quick, value: hovering)
     }
 }
@@ -233,7 +269,7 @@ struct StopAgentMenuItem: View {
 enum AgentWords {
     @MainActor
     static func line(_ session: AgentSession) -> String {
-        session.busy ? "\(session.client) is using Luna" : "\(session.client), idle"
+        session.personalAccess != nil ? "\(session.client) · Shared tab" : (session.busy ? "\(session.client) · Background" : "\(session.client) · Idle")
     }
 
     /// Said for a few seconds once let in without asking.
@@ -272,7 +308,7 @@ private struct AgentQuestion: View {
                 }
             }
             // Ticked only by a fresh click on it, as Allow is pressed.
-            Toggle("Let it see my open tabs", isOn: Binding(
+            Toggle("Share current tab (read only)", isOn: Binding(
                 get: { session.wantsTabs },
                 set: { _ in AgentControl.shared.toggleTabs(event: NSApp.currentEvent) }))
                 .toggleStyle(.checkbox)
@@ -340,8 +376,8 @@ private struct AgentQuestion: View {
     /// The name is the program's own word for itself; this is macOS's.
     private var detail: String {
         let from = session.program.isEmpty ? "" : "From \(session.program) on this Mac. "
-        return from + "It works in tabs of its own while you watch, until you press Stop. "
-            + "It never sees passwords, card numbers, private tabs or Settings."
+        return from + "It works in an isolated background workspace until you stop it. "
+            + "Your current tab stays private unless you share it."
     }
 }
 
