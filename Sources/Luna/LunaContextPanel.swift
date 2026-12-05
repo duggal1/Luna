@@ -3,7 +3,7 @@ import SwiftUI
 
 // Actual browser-owned right-click panel. Native menu items can be rendered
 // without losing their original targets; tab menus keep their action tree.
-// Nested SwiftUI Menu controls still use the platform's submenu behavior.
+// Submenus expand in the same Luna-owned panel.
 @MainActor
 final class LunaContextPanel {
     static let shared = LunaContextPanel()
@@ -103,7 +103,7 @@ private struct LunaNativeMenuRows: View {
             if item.isSeparatorItem {
                 Color.clear.frame(height: 4)
             } else if let submenu = item.submenu {
-                Menu(item.title) { LunaNativeMenuRows(menu: submenu) }
+                LunaSubmenuRow(item: item, submenu: submenu)
             } else {
                 Button {
                     if let action = item.action { NSApp.sendAction(action, to: item.target, from: item) }
@@ -122,6 +122,37 @@ private struct LunaNativeMenuRows: View {
                     }
                 }
                 .disabled(!item.isEnabled)
+            }
+        }
+    }
+}
+
+/// The parent row must not inherit the leaf action's dismiss-on-click style.
+private struct LunaSubmenuRow: View {
+    let item: NSMenuItem
+    let submenu: NSMenu
+    @State private var expanded = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button { expanded.toggle() } label: {
+                HStack {
+                    Text(item.title).lineLimit(1)
+                    Spacer(minLength: 8)
+                    LunaPixelIcon(name: expanded ? "chevron.down" : "chevron.right")
+                        .frame(width: 9, height: 9)
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .lunaSurface(Capsule(), expanded ? Palette.nested : Color.clear, depth: .recessed)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(LunaPressStyle())
+            .disabled(!item.isEnabled)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            if expanded {
+                LunaNativeMenuRows(menu: submenu).padding(.leading, 12)
             }
         }
     }

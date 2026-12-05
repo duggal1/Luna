@@ -317,3 +317,28 @@ struct LunaChoice<Value: Hashable>: View {
         }
     }
 }
+
+/// Native toggle semantics with Luna-owned visible geometry. Security-sensitive
+/// callers retain their existing bindings and fresh-event validation.
+struct LunaCheckboxStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                Color.clear.frame(width: 20, height: 20)
+                    .lunaSurface(Circle(), configuration.isOn ? Palette.action : Palette.nested,
+                                 depth: configuration.isOn ? .action : .recessed)
+                    .overlay {
+                        if configuration.isOn {
+                            LunaPixelIcon(name: "checkmark").frame(width: 10, height: 10)
+                                .foregroundStyle(Palette.actionInk)
+                        }
+                    }
+                configuration.label
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(LunaPressStyle())
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
+    }
+}

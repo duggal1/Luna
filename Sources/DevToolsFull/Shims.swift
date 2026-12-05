@@ -52,13 +52,13 @@ final class DevMemoryDefaults: UserDefaults, @unchecked Sendable {
 
 /// Search's colours (Design.swift), the ones the panels use.
 enum Palette {
-    static let ground = Color(nsColor: pair(1.0, 0.11))
+    static let ground = Color(nsColor: pair(1.0, 16.0 / 255))
     static let ink = Color(nsColor: pair(0.09, 0.93))
     static let muted = Color(nsColor: pair(0.55, 0.58))
     static let faint = Color(nsColor: pair(0.83, 0.32))
     static let hairline = Color(nsColor: pair(0.91, 0.20))
-    static let wash = Color(nsColor: pair(0.937, 0.175))
-    static let hover = Color(nsColor: pair(0.965, 0.15))
+    static let wash = Color(nsColor: pair(0.937, 10.0 / 255))
+    static let hover = Color(nsColor: pair(0.965, 5.0 / 255))
     static let frame = Color(nsColor: pair(0.955, 0.075))
     static let unsafe = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -149,9 +149,11 @@ struct Card<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(Palette.ground)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Palette.ground.shadow(.inner(color: .black.opacity(0.22), radius: 8, y: 4)))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -159,7 +161,7 @@ struct Card<Content: View>: View {
 struct Rule: View {
     var inset: CGFloat? = nil
     var body: some View {
-        Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, inset ?? 0)
+        Color.clear.frame(height: 2).padding(.leading, inset ?? 0)
     }
 }
 

@@ -503,7 +503,7 @@ struct ColourSwatches: View {
                             action: { choose(index) }) {
                     if index == 0 {
                         ZStack {
-                            Circle().strokeBorder(Palette.faint, lineWidth: 1)
+                            Circle().fill(Palette.nested.shadow(.inner(color: .black.opacity(0.18), radius: 4, y: 2)))
                             Rectangle().fill(Palette.faint).frame(width: 1, height: Self.dot - 4)
                                 .rotationEffect(.degrees(45))
                         }
@@ -522,7 +522,14 @@ struct ColourSwatches: View {
             fill()
                 .frame(width: Self.dot, height: Self.dot)
                 .padding(3)
-                .overlay(Circle().strokeBorder(selected ? Palette.ink.opacity(0.75) : .clear, lineWidth: 1.5))
+                .lunaSurface(Circle(), selected ? Palette.action : Palette.control, depth: .recessed)
+                .overlay(alignment: .bottomTrailing) {
+                    if selected {
+                        LunaPixelIcon(name: "checkmark").foregroundStyle(Palette.actionInk)
+                            .frame(width: 8, height: 8).padding(3)
+                            .lunaSurface(Circle(), Palette.action, depth: .badge)
+                    }
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -671,7 +678,7 @@ struct SpaceLookPicker: View {
                 .padding(.bottom, 8)
         }
         .environment(\.washStrength, space.washStrength)
-        .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 1))
+        .clipShape(shape)
         .frame(height: 76)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(space.name): \(space.lookName)")
@@ -694,9 +701,7 @@ struct SpaceLookPicker: View {
                         .frame(height: 22)
                         .background {
                             if on {
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(Palette.ground)
-                                    .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                                Capsule().fill(Palette.nested.shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
                             }
                         }
                         .contentShape(Rectangle())
@@ -761,9 +766,7 @@ struct SpaceLookPicker: View {
                             .frame(width: 30, height: 22)
                             .background {
                                 if on {
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(Palette.ground)
-                                        .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                                    Capsule().fill(Palette.nested.shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
                                 }
                             }
                             .contentShape(Rectangle())

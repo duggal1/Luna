@@ -22,12 +22,8 @@ struct DeveloperCheckboxStyle: ToggleStyle {
             let on = configuration.isOn || configuration.isMixed
             Button { configuration.isOn.toggle() } label: {
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .fill(on ? Palette.ink : Palette.ground)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                                .strokeBorder(on ? Color.clear : Palette.muted.opacity(0.7), lineWidth: 1)
-                        }
+                    Circle()
+                        .fill((on ? Palette.ink : Palette.wash).shadow(.inner(color: .black.opacity(0.25), radius: 4, y: 2)))
                         .overlay {
                             if on {
                                 Image(systemName: configuration.isMixed ? "minus" : "checkmark")
@@ -64,8 +60,7 @@ struct DeveloperSettingsFieldStyle: TextFieldStyle {
             .textFieldStyle(.plain)
             .padding(.horizontal, 8)
             .frame(height: 26)
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .background { Capsule().fill(Palette.wash.shadow(.inner(color: .black.opacity(0.20), radius: 4, y: 2))) }
     }
 }
 
@@ -98,7 +93,7 @@ struct DeveloperSettingsHeading: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title.uppercased())
+        Text(title)
             .font(.system(size: 10.5, weight: .semibold))
             .tracking(0.5)
             .foregroundStyle(Palette.ink.opacity(0.62))
