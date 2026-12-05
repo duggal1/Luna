@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 
 from agent_tasks import Client, sv
 
@@ -17,6 +18,8 @@ sv.use("agent-presentation")
 
 
 class Fixture(BaseHTTPRequestHandler):
+    marker = uuid.uuid4().hex
+
     def do_GET(self):
         if self.path == "/export":
             body = b"company,role\nAcme,CFO\n"
@@ -33,7 +36,7 @@ class Fixture(BaseHTTPRequestHandler):
         elif self.path == "/saved":
             cookie = self.headers.get("Cookie", "")
             body = ("<!doctype html><title>Saved profile</title><p>" +
-                    ("Saved cookie present" if "luna_saved=fixture" in cookie else "Saved cookie absent") + "</p>").encode()
+                    ("Saved cookie present" if f"luna_saved={self.marker}" in cookie else "Saved cookie absent") + "</p>").encode()
         elif self.path == "/cookie":
             body = ("<!doctype html><title>Isolation</title><p>" +
                     ("Personal cookie found" if "personal=fixture" in self.headers.get("Cookie", "") else "Personal cookie absent") +
@@ -50,7 +53,7 @@ class Fixture(BaseHTTPRequestHandler):
         if self.path == "/personal":
             self.send_header("Set-Cookie", "personal=fixture; Path=/; SameSite=Lax")
         if self.path == "/saved":
-            self.send_header("Set-Cookie", "luna_saved=fixture; Max-Age=3600; Path=/; SameSite=Lax")
+            self.send_header("Set-Cookie", f"luna_saved={self.marker}; Max-Age=3600; Path=/; SameSite=Lax")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -228,7 +231,49 @@ def main():
         failed, error = client.tool("open_tab", url=base + "/cookie")
         assert error, failed
         assert human_tabs() == tabs
-        print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
+        client.tool("disconnect")
+        client.close()
+        client = None
+
+        def attach_saved(saved):
+            c = Client()
+            request = c.send("tools/call", {"name": "list_tabs", "arguments": {}})
+            for _ in range(100):
+                if sv.cmd({"do": "agents"}).get("state") == "asking":
+                    break
+                time.sleep(.1)
+            else:
+                c.close()
+                raise AssertionError("Fresh profile consent did not appear")
+            sv.cmd({"do": "agents", "action": "allow", "savedProfile": saved})
+            result = c.answer(request)
+            assert not result.get("isError"), result
+            return c
+
+        def close_and_wait(c, pid):
+            c.tool("disconnect")
+            c.close()
+            for _ in range(100):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    return
+                time.sleep(.05)
+            raise AssertionError("Previous profile worker did not exit")
+
+        # Independent worker restarts. Test-only explicit native consent;
+        # this does not prove the installed app keychain/UI path.
+        for saved, expected in [(True, "Saved cookie absent"), (True, "Saved cookie present"), (False, "Saved cookie absent")]:
+            client = attach_saved(saved)
+            opened, error = client.tool("open_tab", url=base + "/saved")
+            assert not error, opened
+            receipt, error = client.tool("wait_for", page=opened["page"], text=expected)
+            assert not error and receipt.get("met"), receipt
+            presentation = state(client, opened["page"])
+            assert presentation["profile"] == ("saved" if saved else "ephemeral"), presentation
+            close_and_wait(client, presentation["workerPID"])
+            client = None
+        print(json.dumps({"savedProfileRestart":"verified by cookie oracle","mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
                           "normalTabsUnchanged":True, "separateWorkerPID":True, "explicitPersonalControl":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
     finally:
         if client:
