@@ -219,6 +219,8 @@ cp -R skill/luna-browser "$AGENT/skill/"
 cp Luna.sdef "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/Sounds"
 cp Assets/Sounds/*.wav "$APP/Contents/Resources/Sounds/"
+mkdir -p "$APP/Contents/Resources/Fonts"
+cp Assets/Fonts/*.ttf Assets/Fonts/*.txt "$APP/Contents/Resources/Fonts/"
 mkdir -p "$APP/Contents/Resources/Welcome"
 cp Assets/Welcome/metallic-luna.html "$APP/Contents/Resources/Welcome/"
 

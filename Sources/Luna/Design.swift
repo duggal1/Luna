@@ -42,20 +42,20 @@ enum Palette {
     /// ink, a window's background — which want an NSColor and keep it.
     enum NS {
         // Exact neutral sRGB surfaces; no colored tint in the browser chrome.
-        static let ground = tint(light: (245.0 / 255, 248.0 / 255, 247.0 / 255), dark: (0, 0, 0))
+        static let ground = tint(light: (245.0 / 255, 248.0 / 255, 247.0 / 255), dark: (10.0 / 255, 10.0 / 255, 10.0 / 255))
         static let ink = pair(0, 245.0 / 255)
         static let muted = pair(82.0 / 255, 163.0 / 255)
         static let faint = pair(145.0 / 255, 140.0 / 255)
         static let hairline = pair(230.0 / 255, 38.0 / 255)
-        static let wash = pair(233.0 / 255, 16.0 / 255)
-        static let hover = pair(233.0 / 255, 16.0 / 255)
-        static let frame = pair(250.0 / 255, 0)
+        static let wash = pair(233.0 / 255, 0)
+        static let hover = pair(233.0 / 255, 5.0 / 255)
+        static let frame = pair(250.0 / 255, 10.0 / 255)
         static let control = pair(241.0 / 255, 10.0 / 255)
-        static let raised = pair(1, 19.0 / 255)
-        static let card = pair(1, 10.0 / 255)
-        static let action = pair(26.0 / 255, 10.0 / 255)
-        static let nested = pair(241.0 / 255, 16.0 / 255)
-        static let nestedHover = pair(233.0 / 255, 20.0 / 255)
+        static let raised = pair(1, 16.0 / 255)
+        static let card = pair(1, 16.0 / 255)
+        static let action = pair(26.0 / 255, 0)
+        static let nested = pair(241.0 / 255, 10.0 / 255)
+        static let nestedHover = pair(233.0 / 255, 5.0 / 255)
         static let floatingCeiling = pair(1, 23.0 / 255)
         static let agentActivity = tint(light: (37.0 / 255, 99.0 / 255, 235.0 / 255),
                                         dark: (96.0 / 255, 165.0 / 255, 250.0 / 255))
@@ -790,7 +790,7 @@ struct CardEdge: ViewModifier {
         let shape = CardShape(on: on, insets: insets, corner: corner, scale: scale)
         content
             .clipShape(shape)
-            .background { shape.fill(on ? Palette.card : .clear) }
+            .lunaSurface(shape, on ? Palette.card : .clear)
     }
 
     /// How dark the shadow and the edge are, for the stage's own cards too.

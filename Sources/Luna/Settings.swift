@@ -211,7 +211,7 @@ struct SettingsPanel: View {
         let counts = Dictionary(grouping: hits, by: \.page).mapValues(\.count)
         return VStack(alignment: .leading, spacing: 12) {
             Text("Settings")
-                .font(.system(size: 17, weight: .medium))
+                .lunaFont(size: 17)
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.top, 12)
@@ -236,7 +236,7 @@ struct SettingsPanel: View {
         .padding(10)
         .frame(width: SettingsPanel.rail, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .lunaSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), Palette.card)
+        .lunaSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), Palette.nested, depth: .recessed)
         .padding(.vertical, 10)
     }
 
@@ -338,9 +338,9 @@ struct SettingsPanel: View {
                         .frame(height: 14)
                         .frame(width: 16)
                     Text(page == .whatsNew ? "Luna" : page.title)
-                        .font(.system(size: 13, weight: on ? .medium : .regular))
+                        .lunaFont(size: 13)
                     if page == .whatsNew {
-                        Text("Beta").font(.system(size: 10, weight: .medium))
+                        Text("Beta").lunaFont(size: 10)
                             .foregroundStyle(Color.white)
                             .padding(.horizontal, 6).padding(.vertical, 3)
                             .lunaSurface(Capsule(), LunaAccent.blue, depth: .badge)
@@ -385,7 +385,7 @@ struct SettingsPanel: View {
                         .foregroundStyle(Palette.ink)
                 }
                 Text(searching ? "Search results" : page.title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .lunaFont(size: 17)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Spacer()
@@ -460,7 +460,7 @@ struct SettingsPanel: View {
             let items = WhatsNew.items(release)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Luna beta · \(release.version)")
-                    .font(.system(size: 13, weight: .semibold))
+                    .lunaFont(size: 13)
                     .foregroundStyle(Palette.ink)
             }
             .padding(.leading, 2)
@@ -532,10 +532,10 @@ struct SettingsPanel: View {
                             .font(.system(size: 9, weight: .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
                         Text("Advanced")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .lunaFont(size: 10.5)
                             .tracking(0.5)
                         Text("\(all.filter(shown).count + earlier.count)")
-                            .font(.system(size: 10, weight: .medium))
+                            .lunaFont(size: 10)
                             .foregroundStyle(Palette.muted)
                     }
                     .foregroundStyle(Palette.ink.opacity(0.62))
@@ -632,7 +632,7 @@ struct SettingsPanel: View {
                     HStack(spacing: 6) {
                         Image(systemName: "clock.arrow.circlepath").font(.system(size: 10.5, weight: .medium))
                         Text("Earlier choices")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .lunaFont(size: 10.5)
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
                     }
@@ -663,7 +663,7 @@ struct SettingsPanel: View {
                     HStack(spacing: 6) {
                         Image(systemName: group.icon).font(.system(size: 10.5, weight: .medium))
                         Text("\(group.page.title) › \(group.title)")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .lunaFont(size: 10.5)
                             .tracking(0.4)
                         Image(systemName: "arrow.right").font(.system(size: 9, weight: .semibold)).opacity(0.6)
                     }
@@ -681,7 +681,7 @@ struct SettingsPanel: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle").font(.system(size: 10.5, weight: .medium))
                     Text("Always on")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .lunaFont(size: 10.5)
                         .tracking(0.4)
                 }
                 .foregroundStyle(Palette.muted)
@@ -770,13 +770,13 @@ struct SettingsPanel: View {
             ForEach(SettingsIndex.lines(of: row.id).filter(shown)) { line in
                 if line.kind == .wide {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(shortcuts.relabel(title(of: line))).font(.system(size: 12)).foregroundStyle(Palette.ink)
+                        Text(shortcuts.relabel(title(of: line))).lunaFont(size: 12).foregroundStyle(Palette.ink)
                         pageControl(line)
                     }
                 } else {
                     HStack(spacing: 10) {
                         Text(line.id == "spaces.commandNumbers" ? title(of: line) : shortcuts.relabel(title(of: line)))
-                            .font(.system(size: 12))
+                            .lunaFont(size: 12)
                             .foregroundStyle(Palette.ink)
                             .help(line.detail)
                         Spacer(minLength: 8)
@@ -884,6 +884,7 @@ struct SettingsPanel: View {
             Pictures(options: Look.allCases.map { look in
                 (look, look == .system ? "Auto" : look.title, AnyView(LookPicture(look: look)))
             }, selection: $prefs.look)
+        case "luna.typography": LunaTypographyControls()
         case "agents.cursor": AgentCursorAppearanceControls(prefs: prefs)
         case "pages.dusk": Switch(on: $prefs.darkensPages)
         case "inspector.chrome": Switch(on: $prefs.inspectorChrome)
@@ -1243,7 +1244,7 @@ struct SettingsPanel: View {
             addressField(text, placeholder: "https://example.com/search?q=%s")
             if let suggest {
                 Text("Suggestions address (optional)")
-                    .font(.system(size: 11.5))
+                    .lunaFont(size: 11.5)
                     .foregroundStyle(Palette.muted)
                     .padding(.leading, 10)
                     .padding(.top, 2)
@@ -1423,10 +1424,10 @@ struct SettingsPanel: View {
                 .frame(height: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Luna beta")
-                    .font(.system(size: 15, weight: .semibold))
+                    .lunaFont(size: 15)
                     .foregroundStyle(Palette.ink)
                 Text("Version \(Updater.version)")
-                    .font(.system(size: 12))
+                    .lunaFont(size: 12)
                     .foregroundStyle(Palette.muted)
             }
         }
@@ -1520,7 +1521,7 @@ struct GroupBlock<Content: View>: View {
                 LunaPixelIcon(name: icon)
                     .frame(width: 12, height: 12)
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .lunaFont(size: 12)
             }
             .foregroundStyle(Palette.ink.opacity(0.62))
             .padding(.leading, 2)
@@ -1578,7 +1579,7 @@ struct SettingRow<Control: View>: View {
                     .frame(width: 16, height: 16)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.system(size: 14, weight: .medium))
+                    .lunaFont(size: 14)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHint(explanation)
@@ -1594,7 +1595,7 @@ struct SettingRow<Control: View>: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .frame(minHeight: 44)
-        .lunaSurface(RoundedRectangle(cornerRadius: 12, style: .continuous), lit ? Palette.hover : Palette.card)
+        .lunaSurface(RoundedRectangle(cornerRadius: 12, style: .continuous), lit ? Palette.nestedHover : Palette.nested, depth: .recessed)
         .help(explanation)
     }
 }
@@ -1604,7 +1605,7 @@ struct Always: View {
     var text = "Always on"
     var body: some View {
         Text(text)
-            .font(.system(size: 11))
+            .lunaFont(size: 11)
             .foregroundStyle(Palette.muted)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -1630,7 +1631,7 @@ struct Pictures<Option: Hashable>: View {
                             .padding(5)
                             .lunaSurface(RoundedRectangle(cornerRadius: 12, style: .continuous), on ? Palette.nestedHover : Palette.card)
                         Text(title)
-                            .font(.system(size: 11.5, weight: on ? .medium : .regular))
+                            .lunaFont(size: 11.5)
                             .foregroundStyle(on ? Palette.ink : Palette.muted)
                     }
                     .contentShape(Rectangle())
@@ -1817,7 +1818,7 @@ struct Segmented<Option: Hashable>: View {
                     withAnimation(Motion.settle) { selection = option }
                 } label: {
                     Text(title)
-                        .font(.system(size: 12, weight: chosen ? .medium : .regular))
+                        .lunaFont(size: 12)
                         .foregroundStyle(chosen ? Color.white : Palette.muted)
                         .lineLimit(1)
                         .fixedSize(horizontal: !wide, vertical: false)
@@ -1827,7 +1828,7 @@ struct Segmented<Option: Hashable>: View {
                         .background {
                             if chosen {
                                 Capsule()
-                                    .fill(LunaAccent.blue.shadow(.inner(color: .black.opacity(0.25), radius: 6, y: 2)))
+                                    .fill(Palette.action.shadow(.inner(color: .white.opacity(0.10), radius: 6, y: 2)))
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
@@ -1853,9 +1854,24 @@ struct Ticks: View {
     var body: some View {
         HStack(spacing: 14) {
             ForEach(items.indices, id: \.self) { index in
-                Toggle(items[index].0, isOn: items[index].1)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 12.5))
+                Button {
+                    items[index].1.wrappedValue.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        LunaPixelIcon(name: items[index].1.wrappedValue ? "checkmark" : "square")
+                            .frame(width: 12, height: 12)
+                        Text(items[index].0).lunaFont(size: 12.5)
+                    }
+                    .foregroundStyle(items[index].1.wrappedValue ? Palette.actionInk : Palette.ink)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 32)
+                    .lunaSurface(Capsule(), items[index].1.wrappedValue ? Palette.action : Palette.nested,
+                                 depth: items[index].1.wrappedValue ? .action : .recessed)
+                }
+                .buttonStyle(LunaPressStyle())
+                .accessibilityRepresentation {
+                    Toggle(items[index].0, isOn: items[index].1)
+                }
             }
         }
     }
@@ -1882,7 +1898,7 @@ struct Switch: View {
         } label: {
             Color.clear
                 .frame(width: 40, height: 24)
-                .lunaSurface(Capsule(), on ? LunaAccent.blue : Palette.nested, depth: .recessed)
+                .lunaSurface(Capsule(), on ? Palette.action : Palette.nested, depth: on ? .action : .recessed)
                 .overlay(alignment: on ? .trailing : .leading) {
                     Color.clear.frame(width: 18, height: 18)
                         .lunaSurface(Circle(), .white, depth: .badge)
@@ -1917,7 +1933,7 @@ struct Steps: View {
             Step(icon: "minus", to: below) { value = $0 }
             Button { value = home } label: {
                 Text(label(value))
-                    .font(.system(size: 11.5))
+                    .lunaFont(size: 11.5)
                     .monospacedDigit()
                     .foregroundStyle(Palette.ink)
                     .frame(minWidth: 36)
@@ -1975,7 +1991,7 @@ struct Pill: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .lunaFont(size: 12)
                 .foregroundStyle(filled ? Palette.actionInk : tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -2008,7 +2024,7 @@ private struct PermissionSites: View {
             Rule()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Reset asks again next time. Devices already in use keep running.")
-                    .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                    .lunaFont(size: 11.5).foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Hunt(text: $query, prompt: "Find a site", focus: $searching)
@@ -2048,9 +2064,9 @@ private struct PermissionSiteRow: View {
         let count = entries.count == 1 ? "1 permission" : "\(entries.count) permissions"
         Button { expanded.toggle() } label: {
             HStack(spacing: 8) {
-                Text(origin).font(.system(size: 13)).foregroundStyle(Palette.ink)
+                Text(origin).lunaFont(size: 13).foregroundStyle(Palette.ink)
                 Spacer(minLength: 8)
-                Text(count).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                Text(count).lunaFont(size: 11.5).foregroundStyle(Palette.muted)
                 Image(systemName: expanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.muted)
             }
