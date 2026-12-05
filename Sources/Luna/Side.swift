@@ -1149,24 +1149,9 @@ struct SideBar: View {
     /// cell allows, never taller than the classic square: past that a cell
     /// turns into a wide, short button rather than a bigger icon.
     private func pinCells(_ count: Int) -> [CGRect] {
-        let room = width - 20
-        let gap = SideBar.pinGap
-        let square = SideBar.square(roomy: prefs.roomyTabs)
-        let fits = Int((room + gap) / (square + gap))
-        let rows = SideBar.pinRows(count, most: min(4, max(1, fits)))
-        // A row of fewer than three keeps three places.
-        let slots = rows.map { rows.count == 1 ? max($0, min(3, fits)) : $0 }
-        let widths = slots.map { max(20, (room - CGFloat($0 - 1) * gap) / CGFloat($0)) }
-        let height = min(square, widths.min() ?? square)
-        var cells: [CGRect] = []
-        for (row, n) in rows.enumerated() {
-            for col in 0..<n {
-                cells.append(CGRect(x: CGFloat(col) * (widths[row] + gap),
-                                    y: CGFloat(row) * (height + gap),
-                                    width: widths[row], height: height))
-            }
-        }
-        return cells
+        SidebarTileLayout.cells(count: count, room: max(1, width - 20),
+                                height: SideBar.square(roomy: prefs.roomyTabs),
+                                gap: SideBar.pinGap, compact: icons)
     }
 
     /// The grid itself: fixed-size cells, left-aligned, so a half-empty last
@@ -1726,6 +1711,7 @@ struct SideBar: View {
     /// groups and loose rows, which are made only in sight (loose); a
     /// pinned row under its own id.
     private func scroll(_ proxy: ScrollViewProxy, to id: Tab.ID, anchor: UnitPoint? = nil) {
+        if browser.squarePins.contains(where: { $0.id == id }) { return }
         if id == browser.activeSplit?.left ?? browser.activeID, activeRect(columnPlan()) != nil {
             proxy.scrollTo(SideBar.activeMark, anchor: anchor)
         } else {
@@ -2267,13 +2253,15 @@ private struct PinSquare: View, Equatable {
                     // row is darker than the white it sits on (Drice: the live
                     // pin barely showed among the others).
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                        .fill(greys.pinLive)
+                        .fill(greys.pinLive.shadow(.inner(color: .black.opacity(0.26), radius: 6, y: 3))
+                            .shadow(.inner(color: .white.opacity(0.05), radius: 4, y: -2)))
                         .overlay { LiveContrastEdge(radius: scale * 9 / 34) }
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill))
                 } else {
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                        .fill(selected ? greys.wash :
-                              hovering ? greys.tileHover : greys.tile)
+                        .fill((selected ? greys.wash : hovering ? greys.tileHover : greys.tile)
+                            .shadow(.inner(color: .black.opacity(0.25), radius: 6, y: 3))
+                            .shadow(.inner(color: .white.opacity(0.05), radius: 4, y: -2)))
                 }
             }
             .animation(Motion.quick, value: live)
@@ -2326,16 +2314,15 @@ private struct PinSquare: View, Equatable {
             // A glance at its page, when it is asked for (PinPreview.swift).
             if !inMap { PinPreview.hover(on, tab: tab, in: browser) }
         }
-        .contextMenu { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
-        .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) } }
+        .overlay { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }, sidebar: true) } }
         .lunaPointer()
         // Another space's page draws its squares too: only this space's say
         // where they are.
         .modifier(SiteCardPanel.Square(id: tab.id, on: !inMap && browser.tabs.contains { $0 === tab }))
         // The glance says its name, and more.
         .help(prefs.pinPreviews ? "" : tab.label)
-        .animation(nil, value: hovering)
-        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .animation(Motion.quick, value: hovering)
+        .transition(Motion.tabTransition)
     }
 }
 
@@ -2551,7 +2538,7 @@ private struct SideRow: View, Equatable {
                 // The cross takes this place while the pointer is here; the
                 // speaker moves one place in, clear of the cross's reach.
                 .opacity(hovering && !speaker ? 0 : 1)
-                .padding(.trailing, hovering && speaker ? (canPinFromRow ? 48 : 23) : 0)
+                .padding(.trailing, hovering && speaker ? actionWidth : 0)
             }
         }
         .padding(.trailing, status || peeking ? 7 : 0)
@@ -2562,18 +2549,20 @@ private struct SideRow: View, Equatable {
         // doesn't jump on each row the pointer passes.
         .mask {
             ZStack {
-                Rectangle().opacity(hovering && (closable || canPinFromRow) && !editing && !status ? 0 : 1)
+                Rectangle().opacity(hovering && (closable || canPinFromRow || canInspectFromRow) && !editing && !status ? 0 : 1)
                 HStack(spacing: 0) {
                     Rectangle()
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
                         .frame(width: 16)
-                    Color.clear.frame(width: canPinFromRow ? 52 : 26)
+                    Color.clear.frame(width: actionWidth)
                 }
             }
         }
     }
 
-    private var canPinFromRow: Bool { interactive && tab.pin == nil && tab.isWeb && !tab.shy && !tab.bench }
+    private var canPinFromRow: Bool { interactive && tab.pin == nil && tab.isWeb && !tab.shy && !tab.bench && !tab.agent }
+    private var canInspectFromRow: Bool { interactive && tab.isWeb && !tab.bench && !tab.agent }
+    private var actionWidth: CGFloat { CGFloat((canPinFromRow ? 1 : 0) + (canInspectFromRow ? 1 : 0) + (closable ? 1 : 0)) * 26 + 4 }
 
     private var rowChrome: some View {
         rowContents.overlay(alignment: .trailing) {
@@ -2587,6 +2576,19 @@ private struct SideRow: View, Equatable {
                         .buttonStyle(LunaPressStyle())
                         .help("Pin website")
                         .accessibilityLabel("Pin website")
+                    }
+                    if canInspectFromRow {
+                        Button {
+                            browser.select(tab)
+                            browser.toggleInspector()
+                        } label: {
+                            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                .font(.system(size: 11, weight: .medium))
+                                .frame(width: 24, height: prefs.sideRow)
+                        }
+                        .buttonStyle(LunaPressStyle())
+                        .help("Inspect tab")
+                        .accessibilityLabel("Inspect tab")
                     }
                     if closable {
                         Button {
@@ -2643,8 +2645,7 @@ private struct SideRow: View, Equatable {
             Bench.rowDisappeared(was)
             Bench.rowAppeared(now, hover: hover)
         }
-        .contextMenu { if interactive { TabMenu(browser: browser, tab: tab, close: close) } }
-        .overlay { if interactive { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close) } } }
+        .overlay { if interactive { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close, sidebar: true) } } }
         .lunaPointer()
         .background {
             if interactive && prefs.splitView {
@@ -2674,9 +2675,7 @@ private struct SideRow: View, Equatable {
                 // Under a pane of Liquid Glass, the glass is its ground.
                 Color.clear
                     .lunaSurface(RoundedRectangle(cornerRadius: 9, style: .continuous), liquid ? .clear : greys.wash)
-                    .background {
-                        if !liquid { LunaFrost(withinWindow: true).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)) }
-                    }
+                    // Use the inset surface instead of a live blur for each selected tab.
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)

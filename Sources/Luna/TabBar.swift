@@ -1874,6 +1874,7 @@ struct TabMenu: View {
     @ObservedObject var browser: Browser
     @ObservedObject var tab: Tab
     let close: () -> Void
+    var sidebar = false
 
     var body: some View {
         // Right-clicked among tabs picked in the column: only what can be
@@ -2002,6 +2003,21 @@ struct TabMenu: View {
 
     @ViewBuilder
     private var singleMenu: some View {
+        if sidebar && tab.isWeb && !tab.bench && !tab.agent {
+            if !tab.shy, let url = tab.address {
+                Button(browser.bookmarks.contains(url) ? "Already bookmarked" : "Bookmark page") {
+                    guard !browser.bookmarks.contains(url) else { return }
+                    if let mark = browser.bookmarks.add(url, title: tab.title) {
+                        if let folder = browser.bookmarks.lastFolder { browser.bookmarks.move(mark.id, into: folder) }
+                        browser.announce("Bookmarked")
+                    }
+                }
+                .disabled(browser.bookmarks.contains(url))
+            }
+            Button("Inspect tab") { browser.select(tab); browser.toggleInspector() }
+            Button("Open console") { browser.select(tab); browser.showConsole() }
+            Divider()
+        }
         groupMenu
         let rows = browser.prefs.showsPinRows
         if tab.pin == nil {
