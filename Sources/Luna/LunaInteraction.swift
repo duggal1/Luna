@@ -122,9 +122,9 @@ struct LunaPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.lunaSurfacePressed, configuration.isPressed && enabled)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.98 : 1)
+            .scaleEffect(configuration.isPressed && enabled && !reduced && !Motion.reduced ? Motion.give : 1)
             .opacity(enabled ? 1 : 0.40)
-            .animation(reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: configuration.isPressed ? 0.09 : 0.16), value: configuration.isPressed)
+            .animation(reduced ? nil : Motion.press(configuration.isPressed), value: configuration.isPressed)
             .lunaPointer()
             .onHover { if $0 && enabled { LunaSounds.hover() } }
             .onChange(of: configuration.isPressed) { _, pressed in
@@ -137,14 +137,18 @@ struct LunaPressStyle: ButtonStyle {
 // retain their existing semantic system icon until an equivalent is drawn.
 struct LunaPixelIcon: View {
     let name: String
+    @Environment(\.displayScale) private var displayScale
     private var pattern: [String]? {
         switch name {
         case "chevron.left": return ["000010000","000110000","001100000","011000000","110000000","011000000","001100000","000110000","000010000"]
         case "chevron.right": return ["000010000","000011000","000001100","000000110","000000011","000000110","000001100","000011000","000010000"]
-        case "plus", "plus.magnifyingglass": return ["000000000","000010000","000010000","000010000","011111110","000010000","000010000","000010000","000000000"]
+        case "plus": return ["000000000","000010000","000010000","000010000","011111110","000010000","000010000","000010000","000000000"]
+        case "minus": return ["000000000","000000000","000000000","000000000","011111110","000000000","000000000","000000000","000000000"]
+        case "ellipsis": return ["000000000","000000000","000000000","000000000","010010010","000000000","000000000","000000000","000000000"]
         case "xmark": return ["000000000","010000010","001000100","000101000","000010000","000101000","001000100","010000010","000000000"]
         case "arrow.clockwise": return ["001111000","011001010","110000110","100000111","100000000","100000001","110000011","011001110","001111100"]
-        case "sidebar.left", "sidebar.right": return ["111111111","100100001","100100001","100100001","100100001","100100001","100100001","100100001","111111111"]
+        case "sidebar.left": return ["000000000","011111110","010100010","010100010","010100010","010100010","010100010","011111110","000000000"]
+        case "sidebar.right": return ["000000000","011111110","010001010","010001010","010001010","010001010","010001010","011111110","000000000"]
         case "house", "house.fill": return ["000010000","000111000","001101100","011000110","110000011","010000010","010111010","010101010","011101110"]
         case "bookmark.fill": return ["011111110","011111110","011111110","011111110","011111110","011111110","011111110","011101110","011000110"]
         case "bookmark": return ["011111110","010000010","010000010","010000010","010000010","010000010","010010010","010101010","011000110"]
@@ -154,7 +158,7 @@ struct LunaPixelIcon: View {
         case "arrow.down": return ["000010000","000010000","000010000","000010000","100010001","010010010","001010100","000111000","000010000"]
         case "square": return ["000000000","011111110","010000010","010000010","010000010","010000010","010000010","011111110","000000000"]
         case "textformat.size": return ["111110000","001000000","001000000","001001111","001000110","001000110","001001010","001001111","000001001"]
-        case "checkmark": return ["000000000","000000001","000000011","000000110","100001100","110011000","011110000","001100000","000000000"]
+        case "checkmark": return ["000000000","000000000","000000010","000000110","010001100","011011000","001110000","000100000","000000000"]
         case "folder": return ["000000000","111100000","100111111","100000001","100000001","100000001","100000001","111111111","000000000"]
         case "gearshape": return ["000101000","001111100","011000110","110000011","010010010","110000011","011000110","001111100","000101000"]
         case "globe": return ["001111100","010010010","100010001","100010001","111111111","100010001","100010001","010010010","001111100"]
@@ -177,7 +181,8 @@ struct LunaPixelIcon: View {
 
     var body: some View {
         if let pattern {
-            LunaBitmapShape(rows: pattern).fill(ForegroundStyle(), style: FillStyle(antialiased: false))
+            LunaBitmapShape(rows: pattern, displayScale: displayScale)
+                .fill(ForegroundStyle(), style: FillStyle(antialiased: false))
         } else {
             Image(systemName: name).font(.system(size: 12, weight: .medium))
         }
@@ -186,10 +191,14 @@ struct LunaPixelIcon: View {
 
 private struct LunaBitmapShape: Shape {
     let rows: [String]
+    let displayScale: CGFloat
     func path(in rect: CGRect) -> Path {
-        let unit = min(rect.width, rect.height) / 9
-        let x = rect.midX - unit * 4.5
-        let y = rect.midY - unit * 4.5
+        let scale = max(1, displayScale)
+        let cell = floor(min(rect.width, rect.height) * scale / 9)
+        guard cell >= 1 else { return Path() }
+        let unit = cell / scale
+        let x = (floor((rect.midX - unit * 4.5) * scale)) / scale
+        let y = (floor((rect.midY - unit * 4.5) * scale)) / scale
         var path = Path()
         for (row, bits) in rows.enumerated() {
             for (column, bit) in bits.enumerated() where bit == "1" {
@@ -251,6 +260,8 @@ struct LunaChoice<Value: Hashable>: View {
         }
         .buttonStyle(LunaPressStyle())
         .onHover { hovering = enabled && $0 }
+        .animation(reduced ? nil : Motion.quick, value: hovering)
+        .animation(reduced ? nil : Motion.quick, value: expanded)
         .disabled(options.isEmpty)
         .accessibilityLabel(label)
         .accessibilityValue(title)
@@ -292,6 +303,7 @@ struct LunaChoice<Value: Hashable>: View {
                                     }
                                     .buttonStyle(LunaPressStyle())
                                     .onHover { if $0 { highlighted = index } }
+                                    .animation(reduced ? nil : Motion.quick, value: highlighted == index)
                                     .accessibilityAddTraits(selection == option.0 ? .isSelected : [])
                                     .id(index)
                                 }

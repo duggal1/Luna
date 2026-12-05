@@ -35,3 +35,10 @@ The shared selector owns option rows, search for more than eight options, select
 3. Verify scrubber clicks, drag beyond bounds, exact endpoints, snapping, keyboard Home/End/arrows, VoiceOver increment/decrement, disabled state and editing-end commit. No native rendering fallback.
 4. First-run: sync choices survive skip/finish; import works, errors are real, layout selected persists, default-browser action requires system confirmation. No clipped content at minimum window. Existing preferences and returning users unaffected.
 5. Native build and tests, screenshots at 1x/2x, light/dark, reduced motion/transparency, actual frame measurements. Source changes are not visual acceptance. Do not merge while build or security tests fail.
+
+## Liquid motion and optical clarity pass
+- Filled buttons, toggle tracks, active segments, consent actions and badges use the shared diffuse inner light. Primary action lighting stays visible on black; the pressed layer crossfades rather than animating a blur kernel. Bare navigation icons remain bare at rest.
+- Motion: 90 ms press, 160 ms release, 120 ms hover, 240 ms selection, 340 ms page transition; all use the non-overshooting 0.16,1,0.3,1 curve, shortened for low-power mode where applicable. Respect both OS Reduce Motion and Luna's preference; direct drag must never lag behind input.
+- Core bitmap glyphs use integer backing-pixel cells, anti-aliasing disabled. Distinguish left/right sidebars; do not map a search icon to a plus. Keep system/brand icons where they convey distinct meaning. Local grid alignment is not a guarantee of global alignment during animations.
+- Import source selection resets the previous result, prevents concurrent setup changes during import, and uses a searchable choice. Step count replaces decorative dots. Theme scrubbers avoid duplicate labels/values.
+- Acceptance requires screenshots at native 1x and 2x, pixel-grid inspection, actual mouse/keyboard and permission interaction, and real frame-time traces at 60 Hz. No claim of rendered visual quality or measured frame rate until those pass.
