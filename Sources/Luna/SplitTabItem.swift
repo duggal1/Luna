@@ -256,7 +256,12 @@ private struct SplitTabHalf: View {
                 else if stacked, hovered == tab.id { hovered = nil }
             }
             .contextMenu {
-                if interactive { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
+                if interactive && !stacked { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
+            }
+            .overlay {
+                if interactive && stacked {
+                    LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }, sidebar: true) }
+                }
             }
             .background {
                 if interactive && browser.prefs.splitView {

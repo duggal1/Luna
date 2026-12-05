@@ -8892,7 +8892,7 @@ final class Browser: NSObject, ObservableObject {
     /// across the top while they are out. Not while a page fills the screen,
     /// nor in a column of icons, which has no room for it.
     var addressLineInSight: Bool {
-        guard prefs.addressLine, !frontFillsHere else { return false }
+        guard prefs.addressLine || prefs.customSidebarChrome, !frontFillsHere else { return false }
         if prefs.toolbar { return true }
         if folded { return false }
         return !prefs.iconColumn

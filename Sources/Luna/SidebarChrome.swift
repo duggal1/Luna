@@ -18,6 +18,7 @@ struct SidebarHoverToolbar: View {
     @ObservedObject var prefs: Preferences
     @State private var hovering = false
     @State private var kept = false
+    @State private var hideTask: Task<Void, Never>?
     @FocusState private var triggerFocused: Bool
     private var visible: Bool { hovering || kept || browser.editingInline || triggerFocused }
 
@@ -43,7 +44,19 @@ struct SidebarHoverToolbar: View {
         }
         .focusable()
         .focused($triggerFocused)
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hideTask?.cancel()
+            if inside {
+                hovering = true
+            } else {
+                hideTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    guard !Task.isCancelled else { return }
+                    hovering = false
+                }
+            }
+        }
+        .onDisappear { hideTask?.cancel() }
         .animation(Motion.quick, value: visible)
         .onExitCommand {
             if !browser.editingInline { kept = false; triggerFocused = false }

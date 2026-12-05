@@ -223,7 +223,7 @@ struct IconTile: View {
         .onChange(of: tip) { _, tip in
             if interactive, let frame = IconTiles.frame(of: me) { IconTiles.seen(tab.id, tile: me, frame: frame, tip: tip) }
         }
-        .contextMenu { if interactive { TabMenu(browser: browser, tab: tab, close: close) } }
+        .overlay { if interactive { LunaContextCatcher { TabMenu(browser: browser, tab: tab, close: close, sidebar: true) } } }
         // A tile has no address to open: its card hangs from it (ideas 1081, 1118).
         .modifier(SiteCardPanel.Square(id: tab.id, on: interactive))
         .background {

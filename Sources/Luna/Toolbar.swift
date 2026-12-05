@@ -44,6 +44,7 @@ struct Toolbar: View {
                 // Its suggestions hang over the page below.
                 .zIndex(1)
             ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor)
+                .simultaneousGesture(TapGesture().onEnded { if let keepOpen { keepOpen.wrappedValue = true } })
             if customChrome {
                 Door(icon: "key", help: "Passwords") { browser.show(InternalPage(.settings, SettingsPanel.Page.passwords.rawValue)) }
             }

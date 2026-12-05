@@ -8,3 +8,6 @@ Reach a page quickly. Persistent pins occupy stable compact tiles above open tab
 - Preserve ordinary horizontal mode, existing selection, drag targets, space switching and agent isolation. Reuse the existing windowed column rendering.
 ## Acceptance
 Test 1–12 pins, two/three-column transitions, drag and restore, bookmark folders and duplicates, private/agent tabs, inspection of the exact page, hover/fixed toolbar and extension menus, keyboard and accessibility, reduced motion/transparency, both sidebar sides and fullscreen. Capture native 1x/2x screenshots. Benchmark 10/100/500 tabs, p50/p95 tab switch latency, hover row body counts and 60Hz frame times against main. No measured performance claims until tested.
+
+## Implementation notes
+Stable layout is shared by live grid, previews and drag geometry. The sidebar bookmark grid is independently opt-in; ordinary bookmarks retain their last folder and can be explicitly pinned. Existing navigation stays default. Clicking the extension control in hover mode keeps its anchor alive until the user unpins the toolbar. Native security dialogs, webpage controls and specialist extension-owned content are not in scope; other remaining stock menus require a separate inventory. The test suite contains geometry and preference regression coverage, not evidence of rendered motion or speed.

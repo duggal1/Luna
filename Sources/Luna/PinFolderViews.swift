@@ -54,7 +54,7 @@ struct PinFolderHeading: View {
         // Only while it can open: off, the heading is what it always was.
         .background { if measured { FolderPeek.Holder(spot: spot) } }
         .onDisappear { if measured { FolderPeek.gone(folder.id, from: browser) } }
-        .contextMenu { if interactive { menu } }
+        .overlay { if interactive { LunaContextCatcher { menu } } }
         .accessibilityLabel(folder.name)
         .accessibilityHint(folder.collapsed ? "Folded folder" : "Folder")
     }
@@ -180,7 +180,7 @@ struct PinFolderHeading: View {
             Button("New Live Folder Inside…") { LiveFolders.ask(for: browser, in: folder.id) }
                 .disabled(!PinTree.canMake(in: folder.id, in: folders))
         }
-        Menu("Move Folder To") {
+        LunaMenuBranch("Move folder to", custom: true) {
             Button("Top of Pinned Rows") { browser.movePinFolder(folder.id, into: nil) }
                 .disabled(folder.parent == nil)
             let others = PinFolderMenu.entries(folders).filter { $0.folder.id != folder.id }
