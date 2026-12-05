@@ -30,6 +30,10 @@ class Fixture(BaseHTTPRequestHandler):
         if self.path == "/personal":
             body = b"""<!doctype html><title>Personal fixture</title>
 <button onclick="this.textContent='Personal changed'">Change personal</button>"""
+        elif self.path == "/saved":
+            cookie = self.headers.get("Cookie", "")
+            body = ("<!doctype html><title>Saved profile</title><p>" +
+                    ("Saved cookie present" if "luna_saved=fixture" in cookie else "Saved cookie absent") + "</p>").encode()
         elif self.path == "/cookie":
             body = ("<!doctype html><title>Isolation</title><p>" +
                     ("Personal cookie found" if "personal=fixture" in self.headers.get("Cookie", "") else "Personal cookie absent") +
@@ -45,6 +49,8 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         if self.path == "/personal":
             self.send_header("Set-Cookie", "personal=fixture; Path=/; SameSite=Lax")
+        if self.path == "/saved":
+            self.send_header("Set-Cookie", "luna_saved=fixture; Max-Age=3600; Path=/; SameSite=Lax")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

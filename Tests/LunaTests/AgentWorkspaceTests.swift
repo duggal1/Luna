@@ -45,6 +45,26 @@ final class AgentWorkspaceTests: XCTestCase {
         XCTAssertFalse(fromB.contains { $0.name == name })
     }
 
+    func testSavedProfileRegistryAndLease() throws {
+        let vault = MemoryVault()
+        let id = try AgentProfiles.resolve(vault)
+        XCTAssertEqual(try AgentProfiles.resolve(vault), id)
+        let other = try AgentProfiles.resolve(MemoryVault())
+        XCTAssertNotEqual(id, other)
+        let lease = try AgentProfileLease(id: id)
+        withExtendedLifetime(lease) {
+            XCTAssertThrowsError(try AgentProfileLease(id: id))
+            XCTAssertNoThrow(try AgentProfileLease(id: other))
+        }
+        let corrupt = MemoryVault(Data("invalid".utf8))
+        XCTAssertThrowsError(try AgentProfiles.resolve(corrupt))
+        XCTAssertEqual(corrupt.data, Data("invalid".utf8))
+        let workspace = AgentWorkspace(profile: id)
+        defer { workspace.stop() }
+        XCTAssertTrue(workspace.store.isPersistent)
+        XCTAssertFalse(workspace.store === WKWebsiteDataStore.default())
+    }
+
     func testStopPreventsFurtherOpening() {
         let workspace = AgentWorkspace()
         workspace.stop()

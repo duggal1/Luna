@@ -35,4 +35,4 @@ Run Linux transport suite, native macOS build, appearance and AgentWorkspace/Age
 
 ## Scope of this candidate
 
-A: source implementation for downloads, bounded inline upload and timing/viewport read; native integration tests added. B/C/E/F/G remain unimplemented or unverified; D has only a read-only diagnostic subset. No claim that live accounts or every use case works. The first milestone is real WebKit transfer in CI, then persistent profile authorization before wider workflows.
+A: source implementation for downloads, bounded inline upload and timing/viewport read; native integration tests added. B now has opt-in per-client saved WebKit profiles, keychain-backed identifiers and an exclusive worker lease; full live restart, revocation/delete UI and independent harness coverage remain unverified or incomplete. C/E/F/G remain unimplemented or unverified; D has only a read-only diagnostic subset. No claim that live accounts or every use case works. The first milestone is real WebKit transfer in CI, then persistent profile authorization before wider workflows.

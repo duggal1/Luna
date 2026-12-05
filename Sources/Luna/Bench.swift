@@ -803,7 +803,8 @@ final class Bench {
             switch request["action"] as? String ?? "state" {
             case "allow": agents.answerForTest(allow: true, seesTabs: request["tabs"] as? Bool ?? false,
                                                always: request["always"] as? Bool ?? false,
-                                               simulate: request["simulate"] as? Bool ?? false)
+                                               simulate: request["simulate"] as? Bool ?? false,
+                                               savedProfile: request["savedProfile"] as? Bool ?? false)
             // Remembered agents (AgentTrust), in this world's own keychain
             // item: listed; one remembered by a requirement given here, for
             // a launcher a harness can't have signed; forgotten.
@@ -848,6 +849,7 @@ final class Bench {
                 switch which {
                 case "tabs": agents.toggleTabs(event: made)
                 case "always": agents.toggleAlways(event: made)
+                case "profile": agents.toggleSavedProfile(event: made)
                 case "observe": agents.grantCurrentTab(control: false, event: made)
                 case "control": agents.grantCurrentTab(control: true, event: made)
                 default: agents.answer(allow: which == "allow", event: made)

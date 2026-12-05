@@ -6,7 +6,12 @@ import WebKit
 @MainActor
 final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
     static let pageLimit = 64
-    let store = WKWebsiteDataStore.nonPersistent()
+    let store: WKWebsiteDataStore
+
+    init(profile: UUID? = nil) {
+        store = profile.map { WKWebsiteDataStore(forIdentifier: $0) } ?? WKWebsiteDataStore.nonPersistent()
+        super.init()
+    }
     private let pool = WKProcessPool()
     let room = PageRoom()
     private(set) var tabs: [Tab] = []

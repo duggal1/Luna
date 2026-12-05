@@ -430,6 +430,10 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published fileprivate(set) var wantsTabs = false
     /// "Always allow", as ticked in the question so far.
     @Published fileprivate(set) var wantsAlways = false
+    @Published fileprivate(set) var wantsSavedProfile = false
+    fileprivate var profileID: UUID?
+    var canUseSavedProfile: Bool { AgentProfiles.vault(client)?.usable == true }
+    var usesSavedProfile: Bool { profileID != nil }
     /// Let in without asking: remembered (AgentTrust).
     @Published fileprivate(set) var auto = false
     /// The entry that let it in, suspended if you press Stop.
@@ -478,7 +482,7 @@ final class AgentSession: ObservableObject, Identifiable {
     /// p1 → the tab it names. Its own tabs, and yours once listed.
     fileprivate var pages: [String: Tab.ID] = [:]
     /// The tabs it opened, and the ones those opened.
-    fileprivate lazy var workspace = AgentWorkspace()
+    fileprivate lazy var workspace = AgentWorkspace(profile: profileID)
     fileprivate var worker: AgentWorkerTransport?
     var agentPageCount: Int { Store.agentWorker ? workspace.tabs.count : (worker?.pageCount ?? 0) }
     @Published fileprivate(set) var personalAccess: AgentTabLease?
@@ -941,6 +945,7 @@ final class AgentControl: ObservableObject {
     weak var refuseButton: NSView?
     weak var tabsBox: NSView?
     weak var alwaysBox: NSView?
+    weak var profileBox: NSView?
     /// Stop, as drawn: in the column's foot or the strip.
     weak var stopButton: NSView?
     weak var takeoverButton: NSView?
@@ -1022,6 +1027,14 @@ final class AgentControl: ObservableObject {
         guard let session, session.consent.state == .asking, session.noAlways == nil,
               clicked(event, on: alwaysBox, session) else { return }
         session.wantsAlways.toggle()
+        if session.wantsAlways { session.wantsSavedProfile = false }
+    }
+
+    func toggleSavedProfile(event: NSEvent?) {
+        guard let session, session.consent.state == .asking, session.canUseSavedProfile,
+              clicked(event, on: profileBox, session) else { return }
+        session.wantsSavedProfile.toggle()
+        if session.wantsSavedProfile { session.wantsAlways = false }
     }
 
     /// For the bench's `agents click`: a mouse-up made as a hand's would
@@ -1032,6 +1045,7 @@ final class AgentControl: ObservableObject {
         case "allow": allowButton
         case "tabs": tabsBox
         case "always": alwaysBox
+        case "profile": profileBox
         case "observe": observeButton
         case "control": takeoverButton
         default: refuseButton
@@ -1063,9 +1077,13 @@ final class AgentControl: ObservableObject {
     }
 
     /// The bench's answer, in a test run (Bench `agents`).
-    func answerForTest(allow: Bool, seesTabs: Bool, always: Bool = false, simulate: Bool = false) {
+    func answerForTest(allow: Bool, seesTabs: Bool, always: Bool = false, simulate: Bool = false, savedProfile: Bool = false) {
         guard Store.testing else { return }
         if always, let session, session.noAlways == nil { session.wantsAlways = true }
+        if savedProfile, allow, let session {
+            // Test worlds use a separate store namespace; never the personal store.
+            session.profileID = Store.probeStore(3)
+        }
         // "Always" ticked for the launcher a harness can't sign (see decide).
         if simulate, let session { session.wantsAlways = true; session.simulated = true }
         decide(allow: allow, seesTabs: seesTabs, now: .distantFuture)
@@ -1073,6 +1091,24 @@ final class AgentControl: ObservableObject {
 
     private func decide(allow: Bool, seesTabs: Bool, now: Date) {
         guard let session, session.consent.state == .asking, now.timeIntervalSince(session.asked) > 0.5 else { return }
+        if allow, session.wantsSavedProfile {
+            do {
+                guard let vault = AgentProfiles.vault(session.client) else {
+                    throw AgentRefusal(code: "profile_unavailable", message: "No saved profile for this client")
+                }
+                session.profileID = try AgentProfiles.resolve(vault)
+            } catch let error as AgentRefusal {
+                session.hello?(error.said)
+                session.hello = nil
+                end(session, "saved profile unavailable")
+                return
+            } catch {
+                session.hello?(AgentRefusal(code: "profile_unavailable", message: "Cannot open saved profile").said)
+                session.hello = nil
+                end(session, "saved profile unavailable")
+                return
+            }
+        }
         let shared = allow && seesTabs && grant(session, mode: .observe)
         session.consent.answer(allow: allow, seesTabs: shared)
         Self.log.notice("\(allow ? "allowed" : "not allowed", privacy: .public)\(allow && seesTabs ? ", with your tabs" : "", privacy: .public)")
@@ -1094,7 +1130,7 @@ final class AgentControl: ObservableObject {
         let hello = session.hello
         session.hello = nil
         if allow {
-            hello?(["allowed": true, "seesTabs": session.consent.seesTabs])
+            hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "profile": session.usesSavedProfile ? "saved" : "ephemeral"])
             began(session)
             pump(session)
         } else {
@@ -1247,7 +1283,7 @@ final class AgentControl: ObservableObject {
         }
         if verb != "open" && verb != "tabs", (page ?? elementPage)?.hasPrefix("h") == true { return false }
         do {
-            if session.worker == nil { session.worker = try AgentWorkerTransport() }
+            if session.worker == nil { session.worker = try AgentWorkerTransport(profile: session.profileID) }
             guard let worker = session.worker else {
                 throw AgentRefusal(code: "worker_unavailable", message: "Background browser is unavailable")
             }
@@ -1279,9 +1315,10 @@ final class AgentControl: ObservableObject {
         return true
     }
 
-    func beginWorker() {
+    func beginWorker(profile: UUID? = nil) {
         precondition(Store.agentWorker && session == nil)
         let worker = AgentSession(fd: -1, program: "isolated worker")
+        worker.profileID = profile
         worker.consent.hello()
         worker.consent.answer(allow: true, seesTabs: false)
         session = worker
@@ -1361,7 +1398,8 @@ final class AgentControl: ObservableObject {
                 answer(["page": session.handle(for: tab), "mode": mode,
                         "intersectsScreen": onScreen, "keyWindow": window?.isKeyWindow ?? false,
                         "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
-                        "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid())])
+                        "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid()),
+                        "profile": session.usesSavedProfile ? "saved" : "ephemeral"])
             case "upload":
                 guard Store.agentWorker else { throw Self.personalNavigation }
                 try located(request, session, answer) { try self.upload($0, session, answer) }
@@ -1924,6 +1962,7 @@ final class AgentControl: ObservableObject {
                         self.page(tab, session, PageScripts.touch(key: Self.key, snap: snap, index: index,
                             how: "upload_state", text: nil, replace: true, strict: true)) { observed in
                             if case .success(let state) = observed,
+                               selection.wasConsumed,
                                let files = state["files"] as? [[String: Any]], files.count == 1,
                                files[0]["name"] as? String == staged.name,
                                files[0]["size"] as? Int == staged.bytes {

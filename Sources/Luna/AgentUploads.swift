@@ -10,6 +10,7 @@ final class AgentUploads {
         .appendingPathComponent("luna-upload-" + UUID().uuidString, isDirectory: true)
     private var permit: (tab: Tab.ID, file: URL)?
     private var count = 0
+    private(set) var wasConsumed = false
 
     func stage(_ request: [String: Any], tab: Tab.ID) throws -> (name: String, bytes: Int) {
         guard permit == nil else { throw AgentRefusal(code: "upload_busy", message: "An upload selection is pending") }
@@ -20,6 +21,7 @@ final class AgentUploads {
               let data = Data(base64Encoded: encoded), data.count <= Self.maxBytes else {
             throw AgentRefusal(code: "bad_request", message: "Upload requires a safe filename and at most 512 KiB of base64 file bytes")
         }
+        wasConsumed = false
         do {
             if count == 0 {
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,
@@ -42,6 +44,7 @@ final class AgentUploads {
     func take(for tab: Tab.ID) -> URL? {
         guard let current = permit, current.tab == tab else { return nil }
         permit = nil
+        wasConsumed = true
         return current.file
     }
 
