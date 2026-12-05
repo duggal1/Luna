@@ -427,16 +427,11 @@ struct AISettings: View {
                         if drawn {
                             Stand(prefs.aiProvider.map { $0.isLocal ? "\($0.name), on this Mac" : $0.name } ?? "Choose…", menu: true)
                         } else {
-                        Picker("", selection: Binding(get: { prefs.aiProvider }, set: { prefs.aiProvider = $0 })) {
-                            Text("Choose…").tag(AIProvider?.none)
-                            ForEach(AIProvider.allCases.filter { $0 != .thisMac || engine.available || prefs.aiProvider == .thisMac }) { provider in
-                                Text(provider == .thisMac ? provider.name : provider.isLocal ? "\(provider.name), on this Mac" : provider.name)
-                                    .tag(AIProvider?.some(provider))
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
+                        LunaChoice(selection: $prefs.aiProvider, options: [(AIProvider?.none, "Choose…")] +
+                            AIProvider.allCases.filter { $0 != .thisMac || engine.available || prefs.aiProvider == .thisMac }.map {
+                                (Optional($0), $0 == .thisMac ? $0.name : $0.isLocal ? "\($0.name), on this Mac" : $0.name)
+                            })
+                            .accessibilityLabel("AI provider")
                         }
                     }
                     if let provider = prefs.aiProvider {
@@ -578,13 +573,9 @@ struct AISettings: View {
             }
         } else {
             Line("Model", "From \(provider.name) on this Mac") {
-                Picker("", selection: Binding(get: { prefs.aiModel(for: provider) }, set: { prefs.setAIModel($0, for: provider) })) {
-                    Text("Choose…").tag("")
-                    ForEach(models, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
+                LunaChoice(selection: Binding(get: { prefs.aiModel(for: provider) }, set: { prefs.setAIModel($0, for: provider) }),
+                           options: [("", "Choose…")] + models.map { ($0, $0) })
+                    .accessibilityLabel("Model")
             }
         }
     }

@@ -311,7 +311,7 @@ private struct AgentQuestion: View {
             Toggle("Share current tab (read only)", isOn: Binding(
                 get: { session.wantsTabs },
                 set: { _ in AgentControl.shared.toggleTabs(event: NSApp.currentEvent) }))
-                .toggleStyle(.checkbox)
+                .toggleStyle(LunaCheckboxStyle())
                 .background(ClickSpot { AgentControl.shared.tabsBox = $0 })
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.ink)
@@ -320,7 +320,7 @@ private struct AgentQuestion: View {
                 Toggle("Reuse saved agent profile", isOn: Binding(
                     get: { session.wantsSavedProfile },
                     set: { _ in AgentControl.shared.toggleSavedProfile(event: NSApp.currentEvent) }))
-                    .toggleStyle(.checkbox)
+                    .toggleStyle(LunaCheckboxStyle())
                     .background(ClickSpot { AgentControl.shared.profileBox = $0 })
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.ink)
@@ -339,7 +339,7 @@ private struct AgentQuestion: View {
                 Toggle("Always allow \(session.client)", isOn: Binding(
                     get: { session.wantsAlways },
                     set: { _ in AgentControl.shared.toggleAlways(event: NSApp.currentEvent) }))
-                    .toggleStyle(.checkbox)
+                    .toggleStyle(LunaCheckboxStyle())
                     .background(ClickSpot { AgentControl.shared.alwaysBox = $0 })
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.ink)

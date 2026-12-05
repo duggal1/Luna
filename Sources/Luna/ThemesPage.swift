@@ -184,9 +184,9 @@ struct ThemesPage: View {
                 .buttonStyle(LunaPressStyle())
                 .accessibilityLabel("Colour \(hex)")
             }
-            ColorPicker("Colour", selection: Binding(
+            LunaColorChoice("Colour", selection: Binding(
                 get: { Color(hex: prefs.homeTuning.solid) },
-                set: { prefs.homeTuning.solid = $0.hex; prefs.homeTheme = .solid }), supportsOpacity: false)
+                set: { prefs.homeTuning.solid = $0.hex; prefs.homeTheme = .solid }))
         }
     }
 
@@ -204,12 +204,12 @@ struct ThemesPage: View {
                 }
             })
             HStack(spacing: 16) {
-                ColorPicker("From", selection: Binding(
+                LunaColorChoice("From", selection: Binding(
                     get: { Color(hex: prefs.homeTuning.gradientA) },
-                    set: { prefs.homeTuning.gradientA = $0.hex; prefs.homeTheme = .gradient }), supportsOpacity: false)
-                ColorPicker("To", selection: Binding(
+                    set: { prefs.homeTuning.gradientA = $0.hex; prefs.homeTheme = .gradient }))
+                LunaColorChoice("To", selection: Binding(
                     get: { Color(hex: prefs.homeTuning.gradientB) },
-                    set: { prefs.homeTuning.gradientB = $0.hex; prefs.homeTheme = .gradient }), supportsOpacity: false)
+                    set: { prefs.homeTuning.gradientB = $0.hex; prefs.homeTheme = .gradient }))
             }
             ThemeSlider(title: "Angle", value: prefs.homeTuning.angle, range: 0...360, unit: "°") {
                 prefs.homeTuning.angle = $0
@@ -278,7 +278,7 @@ private struct ThemeSlider: View {
             Text(title)
                 .lunaFont(size: 12).foregroundStyle(Palette.muted)
                 .frame(width: 64, alignment: .leading)
-            Slider(value: Binding(get: { held ?? value }, set: { held = $0 }), in: range) { editing in
+            LunaScrubber(value: Binding(get: { held ?? value }, set: { held = $0 }), range: range, label: title, unit: unit) { editing in
                 if !editing, let done = held {
                     commit(done)
                     held = nil

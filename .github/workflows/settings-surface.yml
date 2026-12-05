@@ -2,13 +2,17 @@ name: Settings surface
 on:
   pull_request:
     paths:
-      - 'Sources/Luna/Settings.swift'
+      - 'Sources/Luna/**'
+      - 'Sources/LunaPluginAPI/**'
+      - 'Sources/DevToolsFull/**'
+      - 'Sources/DevToolsShared/**'
       - 'Sources/Luna/Design.swift'
       - 'Sources/Luna/LunaInteraction.swift'
       - 'Sources/Luna/LunaMetallicWelcomeMark.swift'
       - 'Sources/Luna/Side.swift'
       - 'Assets/Sounds/**'
       - 'Tests/luna_ux_contract.py'
+      - 'Tests/custom_ui_validation.py'
       - 'Tests/settings_layout.py'
       - '.github/workflows/settings-surface.yml'
 permissions:
@@ -20,5 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 Tests/luna_ux_contract.py
+      - run: python3 Tests/custom_ui_validation.py
+      - run: python3 Tests/custom_ui_validation.py --inventory > custom-ui-inventory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: custom-ui-inventory
+          path: custom-ui-inventory.json
+      - run: swift build --product DevToolsFull
+      - run: swift build --product DevToolsLite
       - run: ./build.sh debug
       - run: python3 Tests/settings_layout.py

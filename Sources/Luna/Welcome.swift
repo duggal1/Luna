@@ -1,19 +1,12 @@
 import SwiftUI
 
-/// The first time. Four short pages over the window, in the app's own
-/// language: what this is, what to bring over, how to hold it, and whether
-/// links from other apps should come here — and a fifth, until an email has
-/// been given once, offering the iPhone beta and news by email (OptIn.swift).
-/// Nothing is asked twice, and every page can be skipped.
-///
-/// The first page also holds Sync with iCloud and Handoff, on for a new
-/// install (SyncDefault.swift): there, before Skip or Continue, so nobody
-/// leaves without having seen them. They take effect when the welcome is
-/// left, however it is; nothing goes anywhere while it is up.
+/// First-run setup: sync, optional import, layout and default-browser choice.
+ /// The user can start browsing without completing optional setup.
 struct WelcomePanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
 
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var page = 0
     // Sync with iCloud and Handoff, as they will be once the welcome is
     // left (SyncDefault.starts).
@@ -38,10 +31,7 @@ struct WelcomePanel: View {
 
     private var importsPasswords: Bool { (source ?? ImportSource.installed().first)?.importsPasswords ?? false }
 
-    /// Read once: the email page stays to the end once it is there, for
-    /// its thanks.
-    @State private var offersEmail = OptIn.offered()
-    /// For pictures: the page to open at, and the email page's state.
+    /// Existing screenshot harness parameters remain source compatible.
     var startPage = 0
     var optInStart: OptInForm.Phase = .idle
     var optInEmail = ""
@@ -52,35 +42,36 @@ struct WelcomePanel: View {
     @State private var arcSaid: String?
     @ObservedObject private var likeArc = LikeArc.shared
 
-    private var pages: Int { offersEmail ? 5 : 4 }
+    private var pages: Int { 3 }
 
     var body: some View {
         ZStack {
             Palette.ground.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                ZStack {
-                    switch page {
-                    case 0: welcome
-                    case 1: bring
-                    case 2: hold
-                    case 3: links
-                    default: early
+            VStack(spacing: 16) {
+                ScrollView {
+                    ZStack {
+                        switch page {
+                        case 0: welcome
+                        case 1: bring
+                        default: hold
+                        }
                     }
+                    .frame(maxWidth: 560)
+                    .id(page)
+                    .transition(reducedMotion ? .identity : .asymmetric(
+                        insertion: .offset(x: forward ? 24 : -24).combined(with: .opacity),
+                        removal: .opacity
+                    ))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
                 }
-                .frame(maxWidth: 560)
-                .id(page)
-                .transition(.asymmetric(
-                    insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity),
-                    removal: .offset(x: forward ? -40 : 40).combined(with: .opacity)
-                ))
-                Spacer(minLength: 0)
+                .defaultScrollAnchor(.center)
                 foot
             }
-            .padding(40)
+            .padding(24)
         }
-        .animation(Motion.glide, value: page)
+        .animation(reducedMotion ? nil : Motion.glide, value: page)
         .transition(.opacity)
         .onAppear {
             guard !began else { return }
@@ -100,12 +91,9 @@ struct WelcomePanel: View {
                 Text("Luna")
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(Palette.ink)
-                Text("For you and your agents.")
-                    .font(.system(size: 14.5))
+                Text("Your browser. Your agents.")
+                    .font(.system(size: 14))
                     .foregroundStyle(Palette.muted)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .frame(maxWidth: 400)
             }
             devices
                 .padding(.top, 10)
@@ -174,7 +162,7 @@ struct WelcomePanel: View {
                 }
 
                 HStack(spacing: 12) {
-                    Big(bringing ? "Bringing…" : "Import", filled: true) { bringAll() }
+                    Big(bringing ? "Importing…" : "Import") { bringAll() }
                         .disabled(bringing || brought != nil || !((importsPasswords && wantsPasswords) || wantsHistory || wantsBookmarks))
                     if bringing { Ring(size: 10) }
                     if let brought {
@@ -218,6 +206,7 @@ struct WelcomePanel: View {
                 Segmented(options: Glyph.allCases.map { ($0, $0.title) }, selection: $prefs.glyph)
             }
             arcCard
+            links
         }
     }
 
@@ -258,7 +247,7 @@ struct WelcomePanel: View {
 
     private var links: some View {
         VStack(alignment: .leading, spacing: 22) {
-            heading("Default browser", "Open links from other apps in Luna.")
+            Text("Default browser").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
             HStack(spacing: 12) {
                 if isDefault {
                     HStack(spacing: 8) {
@@ -269,7 +258,7 @@ struct WelcomePanel: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.ink)
                 } else {
-                    Big("Make Luna the default", filled: true) {
+                    Big("Make default") {
                         asked = true
                         Links.becomeDefault { _ in isDefault = Links.isDefault }
                     }
@@ -282,43 +271,7 @@ struct WelcomePanel: View {
             }
             .animation(Motion.settle, value: isDefault)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Shortcuts")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Palette.faint)
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                    .padding(.top, 6)
-                Key("⌘T", "A new tab. Type a place, or words to search.")
-                Key("⌘K", "Every open tab, by name.")
-                Key("⌘,", "Settings, including passwords and updates. ⌘F there finds any setting.")
-                Key("⌃1", "Spaces: separate tabs and sign-ins. Turn them on in Settings › Spaces & Pins, or Set Up Like Arc there.")
-                Key("⌥⌘N", "Split a page in two, ⌥-click a tab to put it beside the page, or drag a tab onto a page; ⌃⌘← and ⌃⌘→ go from one page to the other, and ⌥⌘N again puts them apart.")
-                Key("⌘O", "Links from other apps open in a small window; ⌘O keeps one as a tab. Settings › Browsing.")
-                Key("⌘L", "Suggestions from your search engine as you type — off until you turn them on in Settings › Browsing.")
-                Key("⌘", "Held, it can show each tab's number for ⌘1–9. Settings › Tabs.")
-                Key("⌘,", "A painted wall behind the blank tab, if you want one — Settings › Themes. Off until you choose.")
-                Key("⌘1", "Pressed again on its pin, back to where you were.")
-                Key("⇧⌘P", "Float a video in Luna's window, or in macOS's picture in picture. Settings › Browsing.")
-                Key("⌃-click", "Claude or ChatGPT in a side panel beside the page: right-click a tab › Open in Side Panel, or View › Side Panel.")
-                Key("⌘Q", "Luna can ask before it quits. Settings › General.")
-                Key("⌘,", "Your Apple passwords, under the sign-in field — Settings › Passwords.")
-                if PageTranslator.available {
-                    Key("⌃-click", "Translate a page into your language, on this Mac — nothing is sent anywhere. Right-click the page › Translate Page.")
-                }
-                if AI.shipped {
-                    Key("⌘,", "AI summaries and questions about a page — off until you turn it on in Settings › AI.")
-                }
-            }
-        }
-    }
 
-    /// Light, and skippable like every page: Start browsing goes on
-    /// without it (OptIn.swift).
-    private var early: some View {
-        OptInWelcomePage(start: optInStart, startEmail: optInEmail) { url in
-            finish()
-            _ = browser.open(url, foreground: true)
         }
     }
 
@@ -341,7 +294,7 @@ struct WelcomePanel: View {
                     .foregroundStyle(Palette.muted)
             }
             if page < pages - 1 {
-                Button("Skip") { finish() }
+                Button("Start browsing") { finish() }
                     .buttonStyle(LunaPressStyle())
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
@@ -423,18 +376,6 @@ struct WelcomePanel: View {
 
     // MARK: - pieces
 
-    /// The mark alone, at whatever height the page wants — no plate behind
-    /// it, the same as everywhere else it's drawn.
-    private struct Plate: View {
-        let size: CGFloat
-        var body: some View {
-            Logomark()
-                .fill(Palette.agentActivity, style: FillStyle(eoFill: true))
-                .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
-                .frame(height: size)
-        }
-    }
-
     private struct Big: View {
         let title: String
         var filled = false
@@ -454,7 +395,8 @@ struct WelcomePanel: View {
                     .foregroundStyle(filled ? Palette.actionInk : Palette.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .lunaSurface(Capsule(), hovering ? Palette.hover : (filled ? Palette.action : Palette.control), depth: filled ? .action : .recessed)
+                    .frame(minHeight: 44)
+                    .lunaSurface(Capsule(), filled ? Palette.action : (hovering ? Palette.hover : Palette.control), depth: filled ? .action : .recessed)
                     .contentShape(Capsule())
             }
             .buttonStyle(LunaPressStyle())
@@ -486,7 +428,7 @@ struct WelcomePanel: View {
                     }
                 }
                 Spacer()
-                Switch(on: $on)
+                Switch(on: $on).environment(\.settingControlLabel, title)
             }
         }
     }
@@ -580,21 +522,4 @@ struct WelcomePanel: View {
         }
     }
 
-    private struct Key: View {
-        let keys: String
-        let what: String
-        init(_ keys: String, _ what: String) { self.keys = keys; self.what = what }
-        var body: some View {
-            HStack(spacing: 10) {
-                Text(keys)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .frame(minWidth: 44)
-                Text(what).font(.system(size: 13)).foregroundStyle(Palette.muted)
-            }
-        }
-    }
 }

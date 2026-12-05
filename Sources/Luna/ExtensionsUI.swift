@@ -331,33 +331,10 @@ private struct RunsOn: View {
 
     var body: some View {
         let access = extensions.siteAccess(item.id)
-        Menu {
-            Picker("Runs on", selection: Binding(
-                get: { access.mode },
-                set: { extensions.setSiteAccess(item.id, SiteAccess(mode: $0, hosts: access.hosts)) }
-            )) {
-                Text("All Sites It Asks For").tag(SiteAccess.Mode.all)
-                Text("Only Sites I Name").tag(SiteAccess.Mode.some)
-                Text("Only When I Click It").tag(SiteAccess.Mode.click)
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            HStack(spacing: 3) {
-                Text(access.mode.title)
-                    .font(.system(size: 11.5))
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-            }
-            .foregroundStyle(access.restricted ? Palette.ink : Palette.muted)
-            .padding(.horizontal, 8)
-            .frame(height: 22)
-            .background(Palette.wash, in: Capsule())
-            .contentShape(Capsule())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        LunaChoice(selection: Binding(
+            get: { access.mode },
+            set: { extensions.setSiteAccess(item.id, SiteAccess(mode: $0, hosts: access.hosts)) }
+        ), options: [(SiteAccess.Mode.all, "All sites it asks for"), (.some, "Only sites I name"), (.click, "Only when I click it")])
         .accessibilityLabel("\(item.name) runs on")
         .accessibilityValue(access.mode.title)
         .help("Where \(item.name) runs. Fewer sites, less memory on the rest")
@@ -522,17 +499,11 @@ struct HomePageLine: View {
             if !askers.isEmpty {
                 Rule()
                 SettingRow(icon: "house", title: "Home page", detail: detail(askers, current)) {
-                    Picker("", selection: Binding(
+                    LunaChoice(selection: Binding(
                         get: { current ?? "" },
                         set: { extensions.setNewTabPage($0.isEmpty ? nil : $0) }
-                    )) {
-                        Text("Search's own").tag("")
-                        Divider()
-                        ForEach(askers) { Text($0.name).tag($0.id) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
+                    ), options: [("", "Luna’s own")] + askers.map { ($0.id, $0.name) })
+                        .accessibilityLabel("Home page")
                 }
             }
         }

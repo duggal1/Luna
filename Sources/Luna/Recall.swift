@@ -139,13 +139,9 @@ struct HistoryPanel: View {
                 Line("History", historyDetail) {
                     let scopes = browser.historyScopes
                     if !scopes.isEmpty {
-                        Picker("", selection: $clearsIn) {
-                            Text("All Spaces").tag(UUID?.none)
-                            ForEach(scopes, id: \.space) { Text($0.name).tag(UUID?.some($0.space)) }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
+                        LunaChoice(selection: $clearsIn, options: [(UUID?.none, "All Spaces")] +
+                            scopes.map { (Optional($0.space), $0.name) })
+                            .accessibilityLabel("History scope")
                     }
                     Pill("Clear") {
                         browser.clearHistory(in: scopes.contains { $0.space == clearsIn } ? clearsIn : nil)
