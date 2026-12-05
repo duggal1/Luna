@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// First-run setup: sync, optional import, layout and default-browser choice.
- /// The user can start browsing without completing optional setup.
+/// The user can start browsing without completing optional setup.
 struct WelcomePanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
@@ -33,8 +33,6 @@ struct WelcomePanel: View {
 
     /// Existing screenshot harness parameters remain source compatible.
     var startPage = 0
-    var optInStart: OptInForm.Phase = .idle
-    var optInEmail = ""
     @State private var began = false
 
     /// Set Up Like Arc from the welcome: what it turned on, for its line
@@ -67,6 +65,7 @@ struct WelcomePanel: View {
                     .padding(.vertical, 24)
                 }
                 .defaultScrollAnchor(.center)
+                .scrollIndicators(.hidden)
                 foot
             }
             .padding(24)
@@ -135,10 +134,12 @@ struct WelcomePanel: View {
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     if sources.count > 1 {
-                        Segmented(
-                            options: sources.map { ($0, $0.name) },
-                            selection: Binding(get: { source ?? sources[0] }, set: { source = $0 })
-                        )
+                        LunaChoice(selection: Binding(get: { source ?? sources[0] }, set: {
+                            source = $0
+                            brought = nil
+                        }), options: sources.map { ($0, $0.name) })
+                        .accessibilityLabel("Import from")
+                        .disabled(bringing)
                     } else {
                         Text("From \(sources[0].name)")
                             .font(.system(size: 13))
@@ -160,6 +161,7 @@ struct WelcomePanel: View {
                     Choice("Bookmarks", "", on: $wantsBookmarks)
                     Choice("History", "", on: $wantsHistory)
                 }
+                .disabled(bringing)
 
                 HStack(spacing: 12) {
                     Big(bringing ? "Importing…" : "Import") { bringAll() }
@@ -279,13 +281,10 @@ struct WelcomePanel: View {
 
     private var foot: some View {
         HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(0..<pages, id: \.self) { i in
-                    Circle()
-                        .fill(i == page ? Palette.ink : Palette.faint.opacity(0.6))
-                        .frame(width: 6, height: 6)
-                }
-            }
+            Text("\(page + 1) of \(pages)")
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(Palette.muted)
+                .accessibilityLabel("Step \(page + 1) of \(pages)")
             Spacer()
             if page > 0 {
                 Button("Back") { forward = false; page -= 1 }
@@ -304,7 +303,8 @@ struct WelcomePanel: View {
             }
             .keyboardShortcut(.defaultAction)
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: 560)
+        .disabled(bringing)
     }
 
     // MARK: - doing
@@ -401,6 +401,7 @@ struct WelcomePanel: View {
             }
             .buttonStyle(LunaPressStyle())
             .onHover { hovering = $0 }
+            .animation(Motion.quick, value: hovering)
         }
     }
 

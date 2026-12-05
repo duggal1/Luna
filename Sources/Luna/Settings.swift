@@ -1830,8 +1830,8 @@ struct Segmented<Option: Hashable>: View {
                         .frame(minHeight: 26)
                         .background {
                             if chosen {
-                                Capsule()
-                                    .fill(Palette.action.shadow(.inner(color: .white.opacity(0.10), radius: 6, y: 2)))
+                                Color.clear
+                                    .lunaSurface(Capsule(), Palette.action, depth: .action)
                                     .matchedGeometryEffect(id: "chosen", in: slide)
                             }
                         }
@@ -1902,10 +1902,11 @@ struct Switch: View {
             Color.clear
                 .frame(width: 40, height: 24)
                 .lunaSurface(Capsule(), on ? Palette.action : Palette.nested, depth: on ? .action : .recessed)
-                .overlay(alignment: on ? .trailing : .leading) {
+                .overlay(alignment: .leading) {
                     Color.clear.frame(width: 18, height: 18)
                         .lunaSurface(Circle(), .white, depth: .badge)
-                        .padding(3)
+                        .offset(x: on ? 19 : 3)
+                        .allowsHitTesting(false)
                 }
                 .contentShape(Capsule())
         }
@@ -1959,8 +1960,8 @@ struct Steps: View {
 
         var body: some View {
             Button { if let to { act(to) } } label: {
-                Image(systemName: icon)
-                    .font(.system(size: 9, weight: .semibold))
+                LunaPixelIcon(name: icon)
+                    .frame(width: 9, height: 9)
                     .foregroundStyle(to == nil ? Palette.faint : Palette.ink)
                     .frame(width: 20, height: 20)
                     .lunaSurface(Circle(), hovering && to != nil ? Palette.hover : .clear, depth: .recessed)

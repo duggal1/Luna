@@ -11,6 +11,9 @@ public struct SurfaceScrubber: View {
     private let fill: Color
     private let ink: Color
     private let ticks: Int
+    private let animationsEnabled: Bool
+    @Environment(\.displayScale) private var displayScale
+    @GestureState private var gestureActive = false
     private let format: (Double) -> String
     private let onEditingChanged: (Bool) -> Void
     @Environment(\.isEnabled) private var enabled
@@ -22,6 +25,7 @@ public struct SurfaceScrubber: View {
 
     public init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil,
                 label: String, track: Color, fill: Color, ink: Color, ticks: Int = 0,
+                animationsEnabled: Bool = true,
                 format: @escaping (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...2))) },
                 onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         _value = value
@@ -32,6 +36,7 @@ public struct SurfaceScrubber: View {
         self.fill = fill
         self.ink = ink
         self.ticks = min(max(ticks, 0), 10)
+        self.animationsEnabled = animationsEnabled
         self.format = format
         self.onEditingChanged = onEditingChanged
     }
@@ -66,10 +71,13 @@ public struct SurfaceScrubber: View {
     public var body: some View {
         GeometryReader { geometry in
             let width = max(1, geometry.size.width)
-            let position = CGFloat(fraction) * width
+            let scale = max(1, displayScale)
+            let position = min(width, (CGFloat(fraction) * width * scale).rounded() / scale)
             ZStack(alignment: .leading) {
-                Capsule().fill(track.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.65 : 0.13), radius: 6, y: 3)))
-                Capsule().fill(fill.shadow(.inner(color: .white.opacity(scheme == .dark ? 0.10 : 0.28), radius: 5, y: 2)))
+                Capsule().fill(track.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.65 : 0.13), radius: 6, y: 3))
+                    .shadow(.inner(color: .white.opacity(scheme == .dark ? 0.025 : 0.7), radius: 4, y: -2)))
+                Capsule().fill(fill.shadow(.inner(color: .white.opacity(scheme == .dark ? 0.035 : 0.28), radius: 5, y: 2))
+                    .shadow(.inner(color: .black.opacity(scheme == .dark ? 0.30 : 0.12), radius: 5, y: -2)))
                     .frame(width: width)
                     .offset(x: position - width)
                 if ticks > 0 {
@@ -88,7 +96,8 @@ public struct SurfaceScrubber: View {
                 .padding(.horizontal, 10)
                 .allowsHitTesting(false)
                 Capsule().fill(ink.opacity(dragging || hovering ? 0.80 : 0.50))
-                    .frame(width: 3, height: 12)
+                    .frame(width: 2, height: dragging || hovering ? 18 : 12)
+                    .animation(reduced || !animationsEnabled ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.12), value: dragging || hovering)
                     .position(x: min(max(position, 5), max(5, width - 5)), y: geometry.size.height / 2)
                     .allowsHitTesting(false)
             }
@@ -96,6 +105,7 @@ public struct SurfaceScrubber: View {
             .contentShape(Capsule())
             .overlay { if focused { Capsule().strokeBorder(ink.opacity(0.7), lineWidth: 2).allowsHitTesting(false) } }
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($gestureActive) { _, active, _ in active = true }
                 .onChanged { event in
                     guard enabled, span > 0 else { return }
                     if !dragging { dragging = true; focused = true; onEditingChanged(true) }
@@ -116,8 +126,9 @@ public struct SurfaceScrubber: View {
         .onKeyPress(.home) { adjust(range.lowerBound); return .handled }
         .onKeyPress(.end) { adjust(range.upperBound); return .handled }
         .onChange(of: enabled) { _, active in if !active { finishEditing() } }
+        .onChange(of: gestureActive) { _, active in if !active { finishEditing() } }
         .onDisappear { finishEditing() }
-        .animation(reduced || dragging ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.12), value: fraction)
+        .animation(reduced || !animationsEnabled || dragging ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.12), value: fraction)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.isEmpty ? "Value" : label)
         .accessibilityValue(format(value))

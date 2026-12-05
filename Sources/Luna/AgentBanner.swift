@@ -368,7 +368,7 @@ private struct AgentQuestion: View {
             }
             .font(.system(size: 12))
             .foregroundStyle(Palette.ink)
-            .buttonStyle(.plain)
+            .buttonStyle(LunaPressStyle())
         }
         .frame(maxWidth: 420, alignment: .leading)
         .padding(20)

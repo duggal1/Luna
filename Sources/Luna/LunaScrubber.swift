@@ -13,7 +13,8 @@ struct LunaScrubber: View {
     var body: some View {
         SurfaceScrubber(value: $value, in: range, step: step,
                         label: label.isEmpty ? controlLabel : label,
-                        track: Palette.control, fill: Palette.wash, ink: Palette.ink,
+                        track: Palette.control, fill: Palette.scrubFill, ink: Palette.ink,
+                        animationsEnabled: !Motion.reduced,
                         format: { number in
                             if percent { return "\(Int((number * 100).rounded()))%" }
                             return number.formatted(.number.precision(.fractionLength(0...2))) + unit

@@ -274,19 +274,12 @@ private struct ThemeSlider: View {
     @State private var held: Double?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .lunaFont(size: 12).foregroundStyle(Palette.muted)
-                .frame(width: 64, alignment: .leading)
-            LunaScrubber(value: Binding(get: { held ?? value }, set: { held = $0 }), range: range, label: title, unit: unit) { editing in
-                if !editing, let done = held {
-                    commit(done)
-                    held = nil
-                }
+        LunaScrubber(value: Binding(get: { held ?? value }, set: { held = $0 }),
+                     range: range, label: title, unit: unit) { editing in
+            if !editing, let done = held {
+                commit(done)
+                held = nil
             }
-            Text("\(Int((held ?? value).rounded()))\(unit)")
-                .font(.system(size: 11).monospacedDigit()).foregroundStyle(Palette.muted)
-                .frame(width: 40, alignment: .trailing)
         }
     }
 }

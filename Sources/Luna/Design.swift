@@ -31,6 +31,7 @@ enum Palette {
     static let nested = Color(nsColor: NS.nested)
     static let nestedHover = Color(nsColor: NS.nestedHover)
     static let floatingCeiling = Color(nsColor: NS.floatingCeiling)
+    static let scrubFill = Color(nsColor: NS.scrubFill)
     /// Blue marks actual coding-agent activity, independent of the Mac's chosen accent.
     static let agentActivity = Color(nsColor: NS.agentActivity)
     /// Connection security: a connection nobody can read on the
@@ -57,6 +58,7 @@ enum Palette {
         static let nested = pair(241.0 / 255, 10.0 / 255)
         static let nestedHover = pair(233.0 / 255, 5.0 / 255)
         static let floatingCeiling = pair(1, 23.0 / 255)
+        static let scrubFill = pair(216.0 / 255, 23.0 / 255)
         static let agentActivity = tint(light: (37.0 / 255, 99.0 / 255, 235.0 / 255),
                                         dark: (96.0 / 255, 165.0 / 255, 250.0 / 255))
         /// The resting traffic lights, drawn by hand when the app is behind.
@@ -539,7 +541,11 @@ enum Motion {
     }
 
     static var settle: Animation? {
-        reduced ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: light ? 0.16 : 0.30)
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: light ? 0.16 : 0.24)
+    }
+
+    static func press(_ pressed: Bool) -> Animation? {
+        reduced ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: pressed ? 0.09 : 0.16)
     }
 
     static var quick: Animation? {
@@ -951,12 +957,19 @@ private struct LunaSurface<S: Shape>: ViewModifier {
         content.background {
             if !enabled || color == .clear {
                 shape.fill(color)
-            } else if pressed {
-                shape.fill(color.shadow(.inner(color: .black.opacity(scheme == .dark ? 0.72 : 0.40), radius: 12, x: 0, y: 4)))
             } else {
                 let dark = scheme == .dark
                 let lighting = self.lighting(dark: dark)
-                shape.fill(color.shadow(.inner(color: lighting.top, radius: lighting.topRadius, x: 0, y: 2)).shadow(.inner(color: lighting.bottom, radius: lighting.bottomRadius, x: 0, y: lighting.bottomOffset)))
+                shape.fill(color.shadow(.inner(color: lighting.top, radius: lighting.topRadius, x: 0, y: 2))
+                    .shadow(.inner(color: lighting.bottom, radius: lighting.bottomRadius, x: 0, y: lighting.bottomOffset)))
+                    .overlay {
+                        // Crossfade fixed lighting, never animate the shadow kernel.
+                        shape.fill(color.shadow(.inner(color: .black.opacity(dark ? 0.72 : 0.40), radius: 12, x: 0, y: 4))
+                            .shadow(.inner(color: .white.opacity(dark ? 0.06 : 0.15), radius: 4, y: -2)))
+                            .opacity(pressed ? 1 : 0)
+                            .animation(Motion.press(pressed), value: pressed)
+                            .allowsHitTesting(false)
+                    }
             }
         }
     }
@@ -968,7 +981,7 @@ private struct LunaSurface<S: Shape>: ViewModifier {
         case .recessed:
             return (.black.opacity(dark ? 0.56 : 0.12), .white.opacity(dark ? 0.065 : 0.85), 6, 8, -2)
         case .action:
-            return (.white.opacity(dark ? 0.09 : 0.18), .black.opacity(dark ? 0.48 : 0.55), 6, 10, -4)
+            return (.white.opacity(dark ? 0.09 : 0.18), dark ? .white.opacity(0.032) : .black.opacity(0.55), 6, 10, -4)
         case .badge:
             return (.white.opacity(dark ? 0.085 : 0.20), .black.opacity(dark ? 0.46 : 0.22), 4, 4, -2)
         }
