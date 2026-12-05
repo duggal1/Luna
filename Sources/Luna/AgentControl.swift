@@ -1957,7 +1957,7 @@ final class AgentControl: ObservableObject {
                         return answer(AgentRefusal(code: "not_clicked", message: "File picker did not open").said)
                     }
                     let until = ProcessInfo.processInfo.systemUptime + 3
-                    func verify() {
+                    @MainActor func verify() {
                         guard self.live(session) else { selection.revoke(); return }
                         self.page(tab, session, PageScripts.touch(key: Self.key, snap: snap, index: index,
                             how: "upload_state", text: nil, replace: true, strict: true)) { observed in
