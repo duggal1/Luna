@@ -915,8 +915,8 @@ struct SettingsPanel: View {
                                                            set: { place in withAnimation(Motion.glide) { prefs.addressPlace = place } }))
         case "window.glass": Switch(on: $prefs.glass)
         case "window.glass.style": Segmented(options: GlassStyle.allCases.map { ($0, $0.title) }, selection: $prefs.glassStyle)
-        case "window.glass.clear": Slider(value: $prefs.glassClear, in: 0...1).controlSize(.small).frame(width: 160)
-        case "window.glass.grain": Slider(value: $prefs.glassGrain, in: 0...1).controlSize(.small).frame(width: 160)
+        case "window.glass.clear": LunaScrubber(value: $prefs.glassClear, range: 0...1, step: 0.01, label: "Clarity", percent: true).frame(width: 180)
+        case "window.glass.grain": LunaScrubber(value: $prefs.glassGrain, range: 0...1, step: 0.01, label: "Grain", percent: true).frame(width: 180)
         case "toolbar.left": Switch(on: $prefs.navigationLeft)
         case "tabs.compact":
             Switch(on: Binding(
@@ -2029,13 +2029,8 @@ private struct PermissionSites: View {
                 HStack {
                     Hunt(text: $query, prompt: "Find a site", focus: $searching)
                         .accessibilityLabel("Find a site")
-                    Picker("Filter by permission", selection: $kind) {
-                        Text("All permissions").tag(Optional<CaptureChoices.Kind>.none)
-                        ForEach(CaptureChoices.listedKinds) { permission in
-                            Text(permission.title).tag(Optional(permission))
-                        }
-                    }
-                    .labelsHidden().fixedSize()
+                    LunaChoice(selection: $kind, options: [(Optional<CaptureChoices.Kind>.none, "All permissions")] +
+                        CaptureChoices.listedKinds.map { (Optional($0), $0.title) })
                     .accessibilityLabel("Filter by permission")
                 }
             }

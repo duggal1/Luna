@@ -278,7 +278,7 @@ private struct ThemeSlider: View {
             Text(title)
                 .lunaFont(size: 12).foregroundStyle(Palette.muted)
                 .frame(width: 64, alignment: .leading)
-            Slider(value: Binding(get: { held ?? value }, set: { held = $0 }), in: range) { editing in
+            LunaScrubber(value: Binding(get: { held ?? value }, set: { held = $0 }), range: range, label: title, unit: unit) { editing in
                 if !editing, let done = held {
                     commit(done)
                     held = nil

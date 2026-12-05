@@ -1,0 +1,31 @@
+# Custom UI validation — Luna
+
+## Scope and acceptance
+- The primary job is browsing; setup gets the user to a real tab with explicit sync choices, optional import and layout. No forced tutorial or mailing-list step.
+- Browser-owned chrome, settings, popovers and optional developer tools must be drawn by Luna, not styled stock macOS controls. System authorization, Keychain, file dialogs, application menu bar, accessibility representations and third-party webpage controls remain platform-owned.
+- Use the supplied Soft Surface System: neutral dark ceiling, filled capsules, diffuse inner lighting, no outer shadows or decorative borders; focus indicators are mandatory. Do not alter agent consent authority.
+- UX studies inform hierarchy, not pixel colors or mock functionality. Keep the authoritative preferences and existing browser actions.
+- Reference: shaders-studio/src/ui/controls.tsx (Scrubber, immediate pointer response, range snapping, numeric value, keyboard bounds, reduced motion).
+
+## Inventory at baseline cd06cb5
+| Area | Observed | Implementation status |
+| --- | --- | --- |
+| Settings glass + permission filter | SwiftUI Slider, Picker | migrated |
+| Space gradient | native switch and slider | migrated |
+| Theme tuning | native slider, Apple color panels | slider migrated; color panels remain |
+| Welcome | four or five pages, lengthy shortcuts, newsletter | three pages, optional default browser, no newsletter step |
+| Full DevTools slider | native slider, separately packaged | shared custom scrubber |
+| Import profile, proxy, translation, recall, AI, routes | native menus | next migration |
+| Extensions | native menus and picker | next migration |
+| Context panel | native nested submenu | next migration |
+| Agent consent | native checkboxes with trusted-event gates | must retain security evidence; next migration |
+| Client certificates / space export | AppKit pop-up buttons | review security and export behavior |
+| DevTools other controls | native picker/menu candidates and hairlines | incomplete audit |
+| Browser tab / toolbar / address / sidebar / site cards | existing Luna components and legacy surfaces | full inventory and native visual review pending |
+
+## Verification gate
+1. Scan all compiled Swift frontend files, including package targets; distinguish visible native widgets from accessibility-only representations, system UI and webpage DOM. Record exact exceptions; do not blanket-suppress.
+2. Verify all dropdown options, current value, disabled state, outside dismissal, Escape, keyboard navigation, VoiceOver, long lists, resize and both themes.
+3. Verify scrubber clicks, drag beyond bounds, exact endpoints, snapping, keyboard Home/End/arrows, VoiceOver increment/decrement, disabled state and editing-end commit. No native rendering fallback.
+4. First-run: sync choices survive skip/finish; import works, errors are real, layout selected persists, default-browser action requires system confirmation. No clipped content at minimum window. Existing preferences and returning users unaffected.
+5. Native build and tests, screenshots at 1x/2x, light/dark, reduced motion/transparency, actual frame measurements. Source changes are not visual acceptance. Do not merge while build or security tests fail.

@@ -780,10 +780,8 @@ struct SpaceLookPicker: View {
                 HStack {
                     Text("Grain").font(.system(size: 12)).foregroundStyle(Palette.ink)
                     Spacer()
-                    Toggle("Grain", isOn: Binding(get: { gradient.grain }, set: { on in browser.editGradient(id) { $0.grain = on } }))
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                        .labelsHidden()
+                    Switch(on: Binding(get: { gradient.grain }, set: { on in browser.editGradient(id) { $0.grain = on } }))
+                        .environment(\.settingControlLabel, "Grain")
                 }
             }
         }
@@ -914,10 +912,7 @@ struct GlassSlider: View {
             Text(name)
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.ink)
-            Slider(value: $value, in: 0...1)
-                .controlSize(.small)
-                .labelsHidden()
-                .accessibilityLabel(name)
+            LunaScrubber(value: $value, range: 0...1, step: 0.01, label: name, percent: true)
         }
     }
 }

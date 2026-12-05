@@ -1,4 +1,5 @@
 import SwiftUI
+import SearchPluginAPI
 
 /// The devtools' slider: it snaps to `step`, but draws tick marks only
 /// when there are few of them (`maximumTicks` or fewer stops). Many ticks
@@ -31,10 +32,8 @@ struct DeveloperSlider: View {
     }
 
     var body: some View {
-        if let step, Self.showsTicks(range: range, step: step) {
-            Slider(value: $value, in: range, step: step)
-        } else {
-            Slider(value: Binding(get: { value }, set: { value = Self.snap($0, range: range, step: step) }), in: range)
-        }
+        SurfaceScrubber(value: $value, in: range, step: step, label: "",
+                        track: Palette.ground, fill: Palette.wash, ink: Palette.ink,
+                        ticks: Self.showsTicks(range: range, step: step) ? max(0, Int((range.upperBound - range.lowerBound) / (step ?? 1)) - 1) : 0)
     }
 }
