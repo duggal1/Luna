@@ -1362,6 +1362,18 @@ final class AgentControl: ObservableObject {
                         "intersectsScreen": onScreen, "keyWindow": window?.isKeyWindow ?? false,
                         "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
                         "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid())])
+            case "upload":
+                guard Store.agentWorker else { throw Self.personalNavigation }
+                try located(request, session, answer) { try self.upload($0, session, answer) }
+            case "diagnostics":
+                let tab = try self.tab(request, session, .read)
+                guard Store.agentWorker else { throw Self.personalNavigation }
+                page(tab, session, PageScripts.diagnostics) { result in
+                    switch result {
+                    case .failure(let error): answer(error.said)
+                    case .success(let out): answer(out)
+                    }
+                }
             case "download_list":
                 guard Store.agentWorker else { throw Self.personalNavigation }
                 answer(["downloads": session.workspace.downloads.list()])
@@ -1884,6 +1896,52 @@ final class AgentControl: ObservableObject {
                 } catch {
                     answer(AgentRefusal(code: "internal", message: error.localizedDescription).said)
                 }
+            }
+        }
+    }
+
+    private func upload(_ request: [String: Any], _ session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) throws {
+        let (tab, _, snap, index) = try element(request, session)
+        let selection = session.workspace.uploads
+        let script = PageScripts.touch(key: Self.key, snap: snap, index: index, how: "upload_click", text: nil, replace: true, strict: true)
+        page(tab, session, script) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure(let error): answer(error.said)
+            case .success(let out):
+                guard self.live(session), let at = out["at"] as? [Double] else {
+                    return answer(AgentRefusal(code: "not_clicked", message: "No actionable file input").said)
+                }
+                do {
+                    let staged = try selection.stage(request, tab: tab.id)
+                    guard PageHands.click(tab.web, at: at) else {
+                        selection.revoke()
+                        return answer(AgentRefusal(code: "not_clicked", message: "File picker did not open").said)
+                    }
+                    let until = ProcessInfo.processInfo.systemUptime + 3
+                    func verify() {
+                        guard self.live(session) else { selection.revoke(); return }
+                        self.page(tab, session, PageScripts.touch(key: Self.key, snap: snap, index: index,
+                            how: "upload_state", text: nil, replace: true, strict: true)) { observed in
+                            if case .success(let state) = observed,
+                               let files = state["files"] as? [[String: Any]], files.count == 1,
+                               files[0]["name"] as? String == staged.name,
+                               files[0]["size"] as? Int == staged.bytes {
+                                selection.revoke()
+                                return answer(["selected": true, "name": staged.name, "bytes": staged.bytes,
+                                               "verified": true, "submitted": false])
+                            }
+                            guard ProcessInfo.processInfo.systemUptime < until else {
+                                selection.revoke()
+                                return answer(AgentRefusal(code: "effect_unknown", message: "File selection was not verified",
+                                    hint: "Observe the page before retrying; no form submission was requested.").said)
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { verify() }
+                        }
+                    }
+                    verify()
+                } catch let error as AgentRefusal { answer(error.said) }
+                catch { answer(AgentRefusal(code: "storage_unavailable", message: "Cannot stage upload").said) }
             }
         }
     }

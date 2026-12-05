@@ -12,6 +12,7 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
     private(set) var tabs: [Tab] = []
     private var ended = false
     let downloads = AgentDownloads()
+    let uploads = AgentUploads()
 
     var ids: Set<Tab.ID> { Set(tabs.map(\.id)) }
 
@@ -63,6 +64,7 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
         tabs.removeAll()
         for tab in pages { tab.close() }
         downloads.stop()
+        uploads.stop()
         room.dispose()
     }
 
@@ -169,7 +171,10 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        completionHandler(nil)
+        guard !ended, let tab = find(webView), frame.isMainFrame else {
+            completionHandler(nil); return
+        }
+        completionHandler(uploads.take(for: tab.id).map { [$0] })
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,

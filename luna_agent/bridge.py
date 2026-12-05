@@ -733,6 +733,22 @@ DOWNLOAD_LIMIT = 16 * 1024 * 1024
 DOWNLOAD_CHUNK = 256 * 1024
 
 
+def tool_upload_file(args):
+    name, data = args["name"], args["data"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,95}", name) or name.endswith((" ", ".")):
+        raise Refusal("bad_request", "Use a safe filename, not a local path")
+    if len(data) > 699052:
+        raise Refusal("upload_limit", "Upload must be at most 512 KiB")
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (ValueError, TypeError):
+        raise Refusal("bad_request", "Invalid base64 file bytes") from None
+    if len(raw) > 512 * 1024:
+        raise Refusal("upload_limit", "Upload must be at most 512 KiB")
+    request = dict(target(args["element"], page_of(args, args["element"])), do="upload", name=name, data=data)
+    return search.ask(request)
+
+
 def tool_export_download(args):
     ident = args["download"]
     if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", ident):
@@ -813,6 +829,12 @@ STEP_DOC = (
 )
 
 TOOLS = [
+    ("upload_file", tool_upload_file,
+     "Select a user-authorized file in an owned visible HTML file input. Supply explicit base64 bytes (max 512 KiB), safe filename and element locator; no local path access. Verify selection, then separately verify the site upload or submission.",
+     page_arg({"element": ELEMENT, "name": {"type": "string"}, "data": {"type": "string"}}, ("page", "element", "name", "data"))),
+    ("page_diagnostics", passing("diagnostics", ["page"]),
+     "Read native page viewport, readiness, Navigation Timing and resource entry count. No console, request headers, bodies or complete network trace.",
+     page_arg()),
     ("list_downloads", passing("download_list", []),
      "List this agent session’s real WebKit downloads with pending/complete/failed status, bytes and SHA-256 when complete. No personal downloads.",
      {"type": "object", "properties": {}, "additionalProperties": False}),

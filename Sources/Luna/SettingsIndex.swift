@@ -205,7 +205,7 @@ enum SettingsIndex {
         // Appearance
         .init(id: "luna.typography", group: "theme", icon: "textformat.size",
               title: "Typography", detail: "Choose the browser interface font and weight",
-              keys: ["luna.font.family", "luna.font.weight"], words: ["font", "inter", "open sans", "instrument sans", "manrope", "weight"], kind: .wide),
+              keys: ["luna.font.family", "luna.font.weight"], words: ["font", "inter", "open sans", "instrument sans", "manrope", "weight"], kind: .wide, within: "look"),
         .init(id: "look", group: "theme", icon: "circle.lefthalf.filled",
               title: "Appearance", detail: "Light, dark, or whatever the Mac is doing. Pages follow it too",
               keys: ["look"], words: ["dark mode", "light mode", "theme", "system"], kind: .wide),

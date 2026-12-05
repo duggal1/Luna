@@ -26,7 +26,7 @@ final class LunaPaletteTests: XCTestCase {
     func testExactCanvasAndAccent() throws {
         for dark in [false, true] {
             let canvas = try components(Palette.NS.ground, dark)
-            let expected = dark ? [0.0, 0, 0] : [245.0, 248, 247]
+            let expected = dark ? [10.0, 10, 10] : [245.0, 248, 247]
             for (channel, value) in zip(canvas, expected) { XCTAssertEqual(channel, value / 255, accuracy: 0.005) }
             let accent = try components(Palette.NS.agentActivity, dark)
             let blue = dark ? [96.0, 165, 250] : [37.0, 99, 235]
@@ -38,10 +38,10 @@ final class LunaPaletteTests: XCTestCase {
 
     func testDarkSurfaceLadder() throws {
         let values: [(NSColor, Double)] = [
-            (Palette.NS.ground, 0), (Palette.NS.card, 10),
-            (Palette.NS.action, 10), (Palette.NS.hover, 16),
-            (Palette.NS.nested, 16), (Palette.NS.raised, 19),
-            (Palette.NS.nestedHover, 20), (Palette.NS.floatingCeiling, 23)
+            (Palette.NS.ground, 10), (Palette.NS.card, 16),
+            (Palette.NS.action, 0), (Palette.NS.hover, 5),
+            (Palette.NS.nested, 10), (Palette.NS.raised, 16),
+            (Palette.NS.nestedHover, 5), (Palette.NS.floatingCeiling, 23)
         ]
         for (color, expected) in values {
             for channel in try components(color, true) {

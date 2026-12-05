@@ -235,6 +235,22 @@ class Transport(unittest.TestCase):
                 self.assertEqual(record["step"], 0)
                 self.assertEqual(ask.call_count, 1)
 
+    def test_upload_rejects_local_paths_and_malformed_bytes(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        for name, data in (("../secret", "YQ=="), ("file.txt", "!"), ("file.txt", "A"*699056)):
+            with patch.object(bridge.search, "ask") as ask:
+                result = bridge.call("upload_file", {"page": "p1", "element": "css:#file", "name": name, "data": data})
+                self.assertTrue(result["isError"])
+                ask.assert_not_called()
+        with patch.object(bridge.search, "ask", return_value={"selected": True}) as ask:
+            result = bridge.call("upload_file", {"page": "p1", "element": "css:#file", "name": "file.txt", "data": "YQ=="})
+            self.assertFalse(result.get("isError", False))
+            self.assertEqual(ask.call_args.args[0]["do"], "upload")
+            self.assertEqual(ask.call_args.args[0]["find"], {"css": "#file"})
+
     def test_download_integrity_and_scope(self):
         import base64
         import hashlib

@@ -38,7 +38,9 @@ class Fixture(BaseHTTPRequestHandler):
             body = b"""<!doctype html><title>Presentation</title>
 <style>html,body{margin:0;min-height:100vh;background:#00ff00}button{position:absolute;top:150px;left:10px}</style>
 <button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>
-<a href="/export">Export CSV</a>"""
+<a href="/export">Export CSV</a>
+<label>Avatar <input type="file" id="avatar"></label><output id="receipt"></output>
+<script>document.querySelector('#avatar').addEventListener('change',async e=>{document.querySelector('#receipt').textContent=await e.target.files[0].text()})</script>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         if self.path == "/personal":
@@ -158,6 +160,14 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
+        # Native file input receives only explicit file bytes; page confirms actual content.
+        uploaded, error = client.tool("upload_file", page=page, element="css:#avatar",
+                                      name="fixture.txt", data=base64.b64encode(b"upload receipt 418").decode())
+        assert not error and uploaded["verified"] and uploaded["submitted"] is False, uploaded
+        receipt, error = client.tool("wait_for", page=page, text="upload receipt 418")
+        assert not error and receipt.get("met"), receipt
+        diagnostics, error = client.tool("page_diagnostics", page=page)
+        assert not error and diagnostics["viewport"]["width"] > 0 and diagnostics["navigation"] is not None, diagnostics
         # Real attachment from WebKit, not a connector or a synthetic CSV.
         import hashlib
         import shutil
