@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 
 from agent_tasks import Client, sv
 
@@ -17,10 +18,25 @@ sv.use("agent-presentation")
 
 
 class Fixture(BaseHTTPRequestHandler):
+    marker = uuid.uuid4().hex
+
     def do_GET(self):
+        if self.path == "/export":
+            body = b"company,role\nAcme,CFO\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv")
+            self.send_header("Content-Disposition", 'attachment; filename="prospects.csv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/personal":
             body = b"""<!doctype html><title>Personal fixture</title>
 <button onclick="this.textContent='Personal changed'">Change personal</button>"""
+        elif self.path == "/saved":
+            cookie = self.headers.get("Cookie", "")
+            body = ("<!doctype html><title>Saved profile</title><p>" +
+                    ("Saved cookie present" if f"luna_saved={self.marker}" in cookie else "Saved cookie absent") + "</p>").encode()
         elif self.path == "/cookie":
             body = ("<!doctype html><title>Isolation</title><p>" +
                     ("Personal cookie found" if "personal=fixture" in self.headers.get("Cookie", "") else "Personal cookie absent") +
@@ -28,11 +44,16 @@ class Fixture(BaseHTTPRequestHandler):
         else:
             body = b"""<!doctype html><title>Presentation</title>
 <style>html,body{margin:0;min-height:100vh;background:#00ff00}button{position:absolute;top:150px;left:10px}</style>
-<button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>"""
+<button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>
+<a href="/export">Export CSV</a>
+<label>Avatar <input type="file" id="avatar"></label><output id="receipt"></output>
+<script>document.querySelector('#avatar').addEventListener('change',async e=>{document.querySelector('#receipt').textContent=await e.target.files[0].text()})</script>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         if self.path == "/personal":
             self.send_header("Set-Cookie", "personal=fixture; Path=/; SameSite=Lax")
+        if self.path == "/saved":
+            self.send_header("Set-Cookie", f"luna_saved={self.marker}; Max-Age=3600; Path=/; SameSite=Lax")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -148,6 +169,38 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
+        # Native file input receives only explicit file bytes; page confirms actual content.
+        uploaded, error = client.tool("upload_file", page=page, element="css:#avatar",
+                                      name="fixture.txt", data=base64.b64encode(b"upload receipt 418").decode())
+        assert not error and uploaded["verified"] and uploaded["submitted"] is False, uploaded
+        receipt, error = client.tool("wait_for", page=page, text="upload receipt 418")
+        assert not error and receipt.get("met"), receipt
+        diagnostics, error = client.tool("page_diagnostics", page=page)
+        assert not error and diagnostics["viewport"]["width"] > 0 and diagnostics["navigation"] is not None, diagnostics
+        # Real attachment from WebKit, not a connector or a synthetic CSV.
+        import hashlib
+        import shutil
+        _, _ = client.tool("click", page=page, element="Export CSV")
+        for _ in range(50):
+            downloads, error = client.tool("list_downloads")
+            assert not error, downloads
+            if downloads["downloads"] and downloads["downloads"][0]["state"] != "pending":
+                break
+            time.sleep(.2)
+        item = downloads["downloads"][0]
+        assert item["state"] == "complete", item
+        exported, error = client.tool("export_download", download=item["id"])
+        assert not error and exported["verified"], exported
+        artifact = Path(exported["path"])
+        try:
+            expected = b"company,role\nAcme,CFO\n"
+            assert artifact.read_bytes() == expected
+            assert exported["sha256"] == hashlib.sha256(expected).hexdigest()
+            assert exported["bytes"] == len(expected)
+        finally:
+            shutil.rmtree(artifact.parent)
+        denied, error = client.tool("export_download", download="00000000-0000-0000-0000-000000000000")
+        assert error and denied["error"]["code"] == "unknown_download", denied
         # A guessed personal handle cannot create a lease.
         denied, error = client.tool("read_page", page="h1")
         assert error and denied["error"]["code"] == "stale_page", denied
@@ -178,7 +231,49 @@ def main():
         failed, error = client.tool("open_tab", url=base + "/cookie")
         assert error, failed
         assert human_tabs() == tabs
-        print(json.dumps({"mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
+        client.tool("disconnect")
+        client.close()
+        client = None
+
+        def attach_saved(saved):
+            c = Client()
+            request = c.send("tools/call", {"name": "list_tabs", "arguments": {}})
+            for _ in range(100):
+                if sv.cmd({"do": "agents"}).get("state") == "asking":
+                    break
+                time.sleep(.1)
+            else:
+                c.close()
+                raise AssertionError("Fresh profile consent did not appear")
+            sv.cmd({"do": "agents", "action": "allow", "savedProfile": saved})
+            result = c.answer(request)
+            assert not result.get("isError"), result
+            return c
+
+        def close_and_wait(c, pid):
+            c.tool("disconnect")
+            c.close()
+            for _ in range(100):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    return
+                time.sleep(.05)
+            raise AssertionError("Previous profile worker did not exit")
+
+        # Independent worker restarts. Test-only explicit native consent;
+        # this does not prove the installed app keychain/UI path.
+        for saved, expected in [(True, "Saved cookie absent"), (True, "Saved cookie present"), (False, "Saved cookie absent")]:
+            client = attach_saved(saved)
+            opened, error = client.tool("open_tab", url=base + "/saved")
+            assert not error, opened
+            receipt, error = client.tool("wait_for", page=opened["page"], text=expected)
+            assert not error and receipt.get("met"), receipt
+            presentation = state(client, opened["page"])
+            assert presentation["profile"] == ("saved" if saved else "ephemeral"), presentation
+            close_and_wait(client, presentation["workerPID"])
+            client = None
+        print(json.dumps({"savedProfileRestart":"verified by cookie oracle","mode":"offscreen", "input":"verified", "screenshotPixels":"verified",
                           "normalTabsUnchanged":True, "separateWorkerPID":True, "explicitPersonalControl":True, "workerDeathIsolated":True, "keyWindow":False, "displayServerFree":False}))
     finally:
         if client:

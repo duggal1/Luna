@@ -5,7 +5,7 @@ import Foundation
 /// The worker protocol is private to two copies of this executable. It is
 /// not the public MCP protocol, a listening socket, or a second consent path.
 private enum WorkerWire {
-    static let version = 1
+    static let version = 2
     static let limit = 64 << 20
 
     static func encode(_ value: [String: Any]) throws -> Data {
@@ -38,12 +38,15 @@ final class AgentWorkerTransport {
     private var pending: (([String: Any]) -> Void)?
     private var waiting: Data?
     private var ready = false
+    private var greeted = false
+    private let profile: UUID?
     private var closed = false
     private(set) var pageCount = 0
 
     var pid: Int32 { process.processIdentifier }
 
-    init() throws {
+    init(profile: UUID? = nil) throws {
+        self.profile = profile
         guard let executable = Bundle.main.executableURL else {
             throw AgentRefusal(code: "worker_unavailable", message: "Luna's executable is unavailable")
         }
@@ -112,10 +115,24 @@ final class AgentWorkerTransport {
             buffer.removeSubrange(...newline)
             do {
                 let message = try WorkerWire.decode(line)
-                if !ready {
+                if !greeted {
                     guard message["ready"] as? Int == WorkerWire.version,
                           message["pid"] as? Int == Int(pid) else {
                         failed("Background browser handshake failed"); return
+                    }
+                    greeted = true
+                    let selection: Any = profile.map { $0.uuidString as Any } ?? NSNull()
+                    send(try WorkerWire.encode(["profile": selection]))
+                    continue
+                }
+                if !ready {
+                    guard message["configured"] as? Bool == true else {
+                        let reply = pending
+                        let error = message["error"] as? [String: Any] ??
+                            ["code": "worker_unavailable", "message": "Background profile setup failed"]
+                        stop()
+                        reply?(["error": error])
+                        return
                     }
                     ready = true
                     if let waiting { self.waiting = nil; send(waiting) }
@@ -156,9 +173,12 @@ final class AgentWorkerTransport {
         writer.async { try? write.close() }
         try? incoming.fileHandleForReading.close()
         if process.isRunning {
-            process.terminate()
             let child = process
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            // Give WebKit a chance to close its persistent data store after EOF.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if child.isRunning { child.terminate() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                 if child.isRunning { Darwin.kill(child.processIdentifier, SIGKILL) }
             }
         }
@@ -185,13 +205,14 @@ private final class AgentWorkerServer {
     private var buffer = Data()
     private var working = false
     private var closed = false
+    private var configured = false
+    private var lease: AgentProfileLease?
     private let input = FileHandle.standardInput
     private let output = FileHandle.standardOutput
     private let writer = DispatchQueue(label: "luna.agent.worker.reply")
 
     func start() {
         guard fcntl(output.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else { finish() }
-        AgentControl.shared.beginWorker()
         send(["ready": WorkerWire.version, "pid": Int(getpid())])
         input.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
@@ -210,6 +231,23 @@ private final class AgentWorkerServer {
             guard !working else { finish() }
             do {
                 let request = try WorkerWire.decode(line)
+                if !configured {
+                    guard request.keys.count == 1, let value = request["profile"] else { finish() }
+                    let id: UUID?
+                    if value is NSNull { id = nil }
+                    else if let raw = value as? String, let parsed = UUID(uuidString: raw) { id = parsed }
+                    else { finish() }
+                    do {
+                        if let id { lease = try AgentProfileLease(id: id) }
+                        AgentControl.shared.beginWorker(profile: id)
+                        configured = true
+                        send(["configured": true])
+                    } catch let error as AgentRefusal {
+                        send(error.said)
+                        // Parent closes the pipe when it receives the refusal.
+                    }
+                    continue
+                }
                 working = true
                 AgentControl.shared.workerCommand(request) { [weak self] result, pages in
                     guard let self, !self.closed else { return }

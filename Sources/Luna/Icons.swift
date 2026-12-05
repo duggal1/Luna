@@ -786,7 +786,7 @@ struct Mark: View {
 
     var body: some View {
         Group {
-            if let icon, icon.isTemplate || IconBackdrop.shouldTemplate(icon, dark: scheme == .dark) {
+            if let icon, icon.isTemplate || (!backdrop && IconBackdrop.shouldTemplate(icon, dark: scheme == .dark)) {
                 // One of Search's own pages (InternalPages.swift): its symbol,
                 // in the row's ink, light or dark.
                 Image(nsImage: icon)

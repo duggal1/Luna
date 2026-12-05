@@ -19,3 +19,7 @@ Release ordering: establish native isolated profile leases, production offscreen
 ## Brand migration boundaries
 
 Root signing resource filenames, AppleScript dictionary, MCP launcher, source/test directories, engine source and bench skill now use Luna. Generic version, build and bench tools are retained. Historical Swift module names, executable/output filenames, entitlements' provisioned application identifiers, CloudKit and storage keys remain deliberately stable until a coordinated release/signing and data migration is verified. Functional search terminology is not old branding. Existing clients pointing to the old MCP launcher must use `luna mcp` or `luna-mcp`.
+
+## Follow-up candidate: verified browser artifacts
+
+Source audit of main `b108c9b5be20a85b191e12feedc6a2c0d86c6bc9`: the separate offscreen worker exists but uses a nonpersistent data store; uploads are explicitly denied; downloads were explicitly cancelled. This candidate adds actual WebKit download capture, scoped session IDs, bounded file size/count, integrity-checked export to a private local path, and stronger failure stopping in the workflow driver. Source-level implementation and fixtures are not acceptance evidence. Step 0–2 remain UNTESTED. Persistent identity, authorized verification handoff, uploads, independent concurrent agents, and full diagnostics remain release blockers. The downloaded artifact is untrusted content and is never automatically executed.

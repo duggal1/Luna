@@ -235,6 +235,68 @@ class Transport(unittest.TestCase):
                 self.assertEqual(record["step"], 0)
                 self.assertEqual(ask.call_count, 1)
 
+    def test_upload_rejects_local_paths_and_malformed_bytes(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        for name, data in (("../secret", "YQ=="), ("file.txt", "!"), ("file.txt", "A"*699056)):
+            with patch.object(bridge.search, "ask") as ask:
+                result = bridge.call("upload_file", {"page": "p1", "element": "css:#file", "name": name, "data": data})
+                self.assertTrue(result["isError"])
+                ask.assert_not_called()
+        with patch.object(bridge.search, "ask", return_value={"selected": True}) as ask:
+            result = bridge.call("upload_file", {"page": "p1", "element": "css:#file", "name": "file.txt", "data": "YQ=="})
+            self.assertFalse(result.get("isError", False))
+            self.assertEqual(ask.call_args.args[0]["do"], "upload")
+            self.assertEqual(ask.call_args.args[0]["find"], {"css": "#file"})
+
+    def test_download_integrity_and_scope(self):
+        import base64
+        import hashlib
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        ident = "12345678-1234-1234-1234-123456789abc"
+        payload = b"company,role\nAcme,CFO\n"
+        row = {"id": ident, "state": "complete", "name": "../../prospects.csv",
+               "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+        part = {"download": ident, "offset": 0, "data": base64.b64encode(payload).decode()}
+        with patch.object(bridge.search, "ask", side_effect=[{"downloads": [row]}, part]):
+            result = bridge.tool_export_download({"download": ident})
+            path = Path(result["path"])
+            try:
+                self.assertEqual(path.read_bytes(), payload)
+                self.assertEqual(result["sha256"], row["sha256"])
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+            finally:
+                path.unlink()
+                path.parent.rmdir()
+        for replies, code in (([{"downloads": []}], "unknown_download"),
+                              ([{"downloads": [{**row, "state": "pending"}]}], "download_incomplete"),
+                              ([{"downloads": [{**row, "sha256": "0"*64}]}, part], "artifact_invalid"),
+                              ([{"downloads": [row]}, {**part, "offset": 1}], "artifact_invalid")):
+            with patch.object(bridge.search, "ask", side_effect=replies):
+                result = bridge.call("export_download", {"download": ident})
+                self.assertTrue(result["isError"])
+                self.assertEqual(json.loads(result["content"][0]["text"])["error"]["code"], code)
+
+    def test_open_and_press_stop_after_failure(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT))
+        from luna_agent import bridge
+        for step, code in (({"open": "https://example.test"}, "navigation_incomplete"),
+                           ({"press": "Enter"}, "effect_unknown"),
+                           ({"back": True}, "navigation_incomplete")):
+            with patch.object(bridge.search, "ask", return_value={"page": "p1", "failure": "navigation failed"}) as ask:
+                out = bridge.call("run", {"page": "p1", "steps": [step, {"click": "Next"}]})
+                self.assertTrue(out["isError"], out)
+                self.assertEqual(json.loads(out["content"][0]["text"])["error"]["code"], code)
+                self.assertEqual(ask.call_count, 1)
+
     def test_refresh_preflight_and_discovery(self):
         catalog = json.loads(execute("luna", "tools").stdout)
         self.assertIn("refresh_page", {tool["name"] for tool in catalog})

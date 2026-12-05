@@ -36,8 +36,11 @@ ask for comes back.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
+import tempfile
 import re
 import signal
 import socket
@@ -318,7 +321,7 @@ def looked(answer, page, args, default):
     (look), so the next step needs no read of its own. The outline is a
     read: its handles end the ones before. A page that can't be outlined
     leaves the answer as it was."""
-    if not args.get("look", default) or not page or answer.get("timeout"):
+    if not args.get("look", default) or not page or answer.get("timeout") or answer.get("failure"):
         return answer
     try:
         seen = search.ask({"do": "outline", "page": page, "mode": "see",
@@ -471,7 +474,7 @@ def tool_fill(args):
         out = refusal.said()
         out.update(answer)
         return out
-    if answer.get("timeout"):
+    if answer.get("timeout") or answer.get("failure"):
         raise Refusal("effect_unknown", "Form action did not settle", "Observe site state; do not replay.")
     return looked(answer, answer.get("page"), args, True)
 
@@ -620,20 +623,20 @@ def run_steps(args):
             if verb == "open":
                 said = search.ask({"do": "open", "url": step["open"], "timeout": step.get("timeout", 20)}, 60)
                 page = said["page"]
-                if said.get("timeout"):
-                    raise Refusal("timeout", "Still loading", "Add a wait step, or a longer timeout")
+                if said.get("timeout") or said.get("failure"):
+                    raise Refusal("navigation_incomplete", "New page did not finish loading", "Observe the page before proceeding.")
             elif verb == "go":
                 said = search.ask({"do": "go", "page": page, "url": step["go"], "timeout": step.get("timeout", 20)}, 60)
                 if said.get("timeout") or said.get("failure"):
                     raise Refusal("navigation_incomplete", "Navigation did not complete", "Observe the page before proceeding.")
             elif verb in ("back", "forward", "refresh"):
                 state = search.ask({"do": verb, "page": page, "timeout": timeout}, 60)
-                if state.get("timeout"):
-                    raise Refusal("timeout", "Navigation did not settle", "Observe the page before retrying")
+                if state.get("timeout") or state.get("failure") or state.get("moved") is False:
+                    raise Refusal("navigation_incomplete", "Navigation did not complete", "Observe the page before retrying")
             elif verb == "click":
                 said = search.ask(dict(target(step["click"], page), do="click", timeout=timeout), 60)
                 page = said.get("page") or page
-                if said.get("timeout"):
+                if said.get("timeout") or said.get("failure"):
                     raise Refusal("effect_unknown", "Click did not settle", "Observe site state; do not replay.")
             elif verb == "fill":
                 fields = step["fill"]
@@ -648,7 +651,9 @@ def run_steps(args):
                     if not ok:
                         raise Refusal("unverified", f"{element!r} doesn't hold what was typed")
             elif verb == "press":
-                search.ask({"do": "press", "page": page, "key": step["press"]}, 40)
+                state = search.ask({"do": "press", "page": page, "key": step["press"]}, 40)
+                if state.get("timeout") or state.get("failure"):
+                    raise Refusal("effect_unknown", "Key action did not settle", "Observe site state; do not replay.")
             elif verb == "scroll":
                 where = step["scroll"]
                 request = {"do": "scroll", "page": page}
@@ -722,6 +727,73 @@ def tool_screenshot(args):
     ]
 
 
+# The browser supplies bytes, never an arbitrary local path. Materialize a
+# verified artifact outside the ephemeral worker so it survives disconnect.
+DOWNLOAD_LIMIT = 16 * 1024 * 1024
+DOWNLOAD_CHUNK = 256 * 1024
+
+
+def tool_upload_file(args):
+    name, data = args["name"], args["data"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,95}", name) or name.endswith((" ", ".")):
+        raise Refusal("bad_request", "Use a safe filename, not a local path")
+    if len(data) > 699052:
+        raise Refusal("upload_limit", "Upload must be at most 512 KiB")
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (ValueError, TypeError):
+        raise Refusal("bad_request", "Invalid base64 file bytes") from None
+    if len(raw) > 512 * 1024:
+        raise Refusal("upload_limit", "Upload must be at most 512 KiB")
+    request = dict(target(args["element"], page_of(args, args["element"])), do="upload", name=name, data=data)
+    return search.ask(request)
+
+
+def tool_export_download(args):
+    ident = args["download"]
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", ident):
+        raise Refusal("bad_request", "Use an ID returned by list_downloads")
+    rows = search.ask({"do": "download_list"}).get("downloads", [])
+    item = next((row for row in rows if row.get("id") == ident), None)
+    if item is None:
+        raise Refusal("unknown_download", "Download is not in this session")
+    if item.get("state") != "complete":
+        raise Refusal("download_incomplete", "Download is not complete", "Check list_downloads before exporting.")
+    size, digest = item.get("bytes"), item.get("sha256")
+    if type(size) is not int or not 0 <= size <= DOWNLOAD_LIMIT or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise Refusal("artifact_invalid", "Browser returned invalid artifact metadata")
+    # Never use a website-controlled filename as a path.
+    name = item.get("name", "download")
+    name = re.sub(r"[^A-Za-z0-9._ -]", "_", str(name)).strip(". ")[:96] or "download"
+    directory = tempfile.mkdtemp(prefix="luna-artifact-")
+    path = os.path.join(directory, name)
+    checksum = hashlib.sha256()
+    try:
+        with open(path, "xb") as output:
+            os.chmod(path, 0o600)
+            for offset in range(0, size, DOWNLOAD_CHUNK):
+                length = min(DOWNLOAD_CHUNK, size - offset)
+                part = search.ask({"do": "download_read", "download": ident, "offset": offset, "count": length})
+                if part.get("download") != ident or part.get("offset") != offset:
+                    raise Refusal("artifact_invalid", "Browser returned a mismatched artifact chunk")
+                try:
+                    chunk = base64.b64decode(part.get("data", ""), validate=True)
+                except (ValueError, TypeError):
+                    raise Refusal("artifact_invalid", "Browser returned invalid artifact bytes") from None
+                if len(chunk) != length:
+                    raise Refusal("artifact_invalid", "Browser returned an incomplete artifact chunk")
+                checksum.update(chunk)
+                output.write(chunk)
+        if checksum.hexdigest() != digest:
+            raise Refusal("artifact_invalid", "Artifact digest does not match the browser download")
+    except BaseException:
+        if os.path.exists(path):
+            os.unlink(path)
+        os.rmdir(directory)
+        raise
+    return {"download": ident, "name": name, "path": path, "bytes": size, "sha256": digest, "verified": True}
+
+
 def tool_disconnect(_args):
     if search.sock is None:
         return {"disconnected": True}
@@ -757,6 +829,18 @@ STEP_DOC = (
 )
 
 TOOLS = [
+    ("upload_file", tool_upload_file,
+     "Select a user-authorized file in an owned visible HTML file input. Supply explicit base64 bytes (max 512 KiB), safe filename and element locator; no local path access. Verify selection, then separately verify the site upload or submission.",
+     page_arg({"element": ELEMENT, "name": {"type": "string"}, "data": {"type": "string"}}, ("page", "element", "name", "data"))),
+    ("page_diagnostics", passing("diagnostics", ["page"]),
+     "Read native page viewport, readiness, Navigation Timing and resource entry count. No console, request headers, bodies or complete network trace.",
+     page_arg()),
+    ("list_downloads", passing("download_list", []),
+     "List this agent session’s real WebKit downloads with pending/complete/failed status, bytes and SHA-256 when complete. No personal downloads.",
+     {"type": "object", "properties": {}, "additionalProperties": False}),
+    ("export_download", tool_export_download,
+     "Save a completed browser download as a private local file and verify its SHA-256. Use an ID from list_downloads before disconnecting. Returns the real path.",
+     {"type": "object", "properties": {"download": {"type": "string"}}, "required": ["download"], "additionalProperties": False}),
     ("read_table", read_table, "Read one visible HTML table in your tab by exact caption or aria-label. "
      "Returns headers, rows, more and clipped. Omit name only for a unique table.",
      page_arg({"name": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 25}})),

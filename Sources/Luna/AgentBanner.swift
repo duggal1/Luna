@@ -316,6 +316,17 @@ private struct AgentQuestion: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.ink)
                 .padding(.leading, 46)
+            if session.canUseSavedProfile {
+                Toggle("Reuse saved agent profile", isOn: Binding(
+                    get: { session.wantsSavedProfile },
+                    set: { _ in AgentControl.shared.toggleSavedProfile(event: NSApp.currentEvent) }))
+                    .toggleStyle(.checkbox)
+                    .background(ClickSpot { AgentControl.shared.profileBox = $0 })
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ink)
+                    .padding(.leading, 46)
+                    .help("Allow this connection to use the saved profile for the displayed client name. Cookies are separate from personal browsing. Approval is required each time.")
+            }
             // Offered only for a program its signature names (AgentTrust);
             // otherwise, why not.
             if let why = session.noAlways {

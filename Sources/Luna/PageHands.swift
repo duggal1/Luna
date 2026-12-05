@@ -166,8 +166,13 @@ enum PageScripts {
       if (!kept || kept.snap !== snap) return no('stale_element', 'The page has changed since that read_page');
       var el = kept.els[i];
       if (!el || !el.isConnected) return no('detached', 'That element is no longer in the page');
-      // Choosing a file is a person's to do: never from here.
-      if (strict && el.tagName === 'INPUT' && /^file$/i.test(el.type || '')) return no('file_input', 'Choosing files is left to you');
+      var fileInput = el.tagName === 'INPUT' && /^file$/i.test(el.type || '');
+      if (how === 'upload_state') {
+        if (!fileInput) return no('file_input', 'Expected a file input');
+        return JSON.stringify({files: Array.from(el.files || []).map(function(f) { return {name:f.name,size:f.size}; })});
+      }
+      if (how === 'upload_click' && !fileInput) return no('file_input', 'Expected a file input');
+      if (strict && fileInput && how !== 'upload_click') return no('file_input', 'Use the scoped upload_file tool');
       // Native visual metadata, never passed through to the agent.
       function cursor(out) {
         if (!strict || !el.isConnected || !visible(el)) return JSON.stringify(out);
@@ -178,7 +183,7 @@ enum PageScripts {
         }
         return JSON.stringify(out);
       }
-      if (how === 'click') {
+      if (how === 'click' || how === 'upload_click') {
         if (el.disabled) return no('disabled', 'That element is disabled');
         el.scrollIntoView({ block: 'center', inline: 'center' });
         var r = el.getBoundingClientRect();
@@ -194,7 +199,7 @@ enum PageScripts {
         var label = hit && hit.closest ? hit.closest('label') : null;
         if (!hit || !(hit === el || el.contains(hit) || (label && label.control === el)))
           return no('obscured', 'Covered by ' + (hit ? described(hit) : 'nothing at its middle'));
-        if (strict && label && label.control && label.control.tagName === 'INPUT' && /^file$/i.test(label.control.type || ''))
+        if (strict && how !== 'upload_click' && label && label.control && label.control.tagName === 'INPUT' && /^file$/i.test(label.control.type || ''))
           return no('file_input', 'Choosing files is left to you');
         // A selector naming exactly this element, for the bench's real click;
         // none inside a shadow root, which a selector can't reach.
@@ -418,6 +423,23 @@ enum PageScripts {
                       replace: Bool, strict: Bool = false) -> String {
         call(touchBody, [key, snap, index, how, text ?? NSNull(), replace, strict])
     }
+
+    /// Read-only, bounded browser timing metrics; no URL query, request body,
+    /// headers or page-controlled script execution is returned.
+    static let diagnostics = #"""
+    (function () {
+      var nav = performance.getEntriesByType('navigation')[0];
+      var entries = performance.getEntriesByType('resource');
+      var timings = {};
+      if (nav) ['duration','responseStart','domInteractive','domContentLoadedEventEnd','loadEventEnd'].forEach(function(key) {
+        if (Number.isFinite(nav[key])) timings[key] = Math.round(nav[key]);
+      });
+      return JSON.stringify({readyState:document.readyState, viewport:{width:innerWidth,height:innerHeight,
+        devicePixelRatio:devicePixelRatio,scrollHeight:document.documentElement.scrollHeight},
+        navigation:nav ? timings : null, resourceEntries:entries.length,
+        limitations:['No console or request bodies','Resource timing may be restricted by origin or buffer limits']});
+    })()
+    """#
 
     static func check(_ condition: [String: Any]) -> String {
         call(checkBody, [condition])
