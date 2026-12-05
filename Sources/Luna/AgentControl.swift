@@ -1362,6 +1362,12 @@ final class AgentControl: ObservableObject {
                         "intersectsScreen": onScreen, "keyWindow": window?.isKeyWindow ?? false,
                         "mainWindow": window?.isMainWindow ?? false, "appActive": NSApp.isActive,
                         "displayServerFree": false, "maxAgentConnections": 1, "workerPID": Int(getpid())])
+            case "download_list":
+                guard Store.agentWorker else { throw Self.personalNavigation }
+                answer(["downloads": session.workspace.downloads.list()])
+            case "download_read":
+                guard Store.agentWorker else { throw Self.personalNavigation }
+                answer(try session.workspace.downloads.read(request))
             case "tabs":
                 tabs(session, answer)
             case "open":

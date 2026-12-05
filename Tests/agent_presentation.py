@@ -18,6 +18,15 @@ sv.use("agent-presentation")
 
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/export":
+            body = b"company,role\nAcme,CFO\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv")
+            self.send_header("Content-Disposition", 'attachment; filename="prospects.csv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/personal":
             body = b"""<!doctype html><title>Personal fixture</title>
 <button onclick="this.textContent='Personal changed'">Change personal</button>"""
@@ -28,7 +37,8 @@ class Fixture(BaseHTTPRequestHandler):
         else:
             body = b"""<!doctype html><title>Presentation</title>
 <style>html,body{margin:0;min-height:100vh;background:#00ff00}button{position:absolute;top:150px;left:10px}</style>
-<button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>"""
+<button onclick="document.documentElement.style.background='#ff0000';document.body.style.background='#ff0000';this.textContent='Changed'">Change color</button>
+<a href="/export">Export CSV</a>"""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         if self.path == "/personal":
@@ -148,6 +158,30 @@ def main():
             g, r = [list(map(float, line.split())) for line in run.stdout.strip().splitlines()]
             assert g[1] > .8 and g[0] < .2 and g[2] < .2, g
             assert r[0] > .8 and r[1] < .2 and r[2] < .2, r
+        # Real attachment from WebKit, not a connector or a synthetic CSV.
+        import hashlib
+        import shutil
+        _, _ = client.tool("click", page=page, element="Export CSV")
+        for _ in range(50):
+            downloads, error = client.tool("list_downloads")
+            assert not error, downloads
+            if downloads["downloads"] and downloads["downloads"][0]["state"] != "pending":
+                break
+            time.sleep(.2)
+        item = downloads["downloads"][0]
+        assert item["state"] == "complete", item
+        exported, error = client.tool("export_download", download=item["id"])
+        assert not error and exported["verified"], exported
+        artifact = Path(exported["path"])
+        try:
+            expected = b"company,role\nAcme,CFO\n"
+            assert artifact.read_bytes() == expected
+            assert exported["sha256"] == hashlib.sha256(expected).hexdigest()
+            assert exported["bytes"] == len(expected)
+        finally:
+            shutil.rmtree(artifact.parent)
+        denied, error = client.tool("export_download", download="00000000-0000-0000-0000-000000000000")
+        assert error and denied["error"]["code"] == "unknown_download", denied
         # A guessed personal handle cannot create a lease.
         denied, error = client.tool("read_page", page="h1")
         assert error and denied["error"]["code"] == "stale_page", denied

@@ -11,6 +11,7 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
     let room = PageRoom()
     private(set) var tabs: [Tab] = []
     private var ended = false
+    let downloads = AgentDownloads()
 
     var ids: Set<Tab.ID> { Set(tabs.map(\.id)) }
 
@@ -61,24 +62,29 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
         let pages = tabs
         tabs.removeAll()
         for tab in pages { tab.close() }
+        downloads.stop()
         room.dispose()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard !ended, find(webView) != nil, let url = action.request.url,
-              AgentRules.mayLoad(url), !action.shouldPerformDownload else {
+              AgentRules.mayLoad(url) else {
             decisionHandler(.cancel); return
         }
-        decisionHandler(.allow)
+        decisionHandler(action.shouldPerformDownload ? .download : .allow)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        guard !ended, find(webView) != nil, response.canShowMIMEType else {
+        guard !ended, find(webView) != nil, let url = response.response.url,
+              AgentRules.mayLoad(url) else {
             decisionHandler(.cancel); return
         }
-        decisionHandler(.allow)
+        let attachment = (response.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?
+            .lowercased().hasPrefix("attachment") == true
+        decisionHandler(attachment || !response.canShowMIMEType ? .download : .allow)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
@@ -152,11 +158,13 @@ final class AgentWorkspace: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.cancel { _ in }
+        guard !ended, find(webView) != nil else { download.cancel { _ in }; return }
+        downloads.begin(download)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        download.cancel { _ in }
+        guard !ended, find(webView) != nil else { download.cancel { _ in }; return }
+        downloads.begin(download)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
